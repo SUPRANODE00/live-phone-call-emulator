@@ -551,6 +551,22 @@ async function refreshEndpointMap() {
     <h2>${esc(n.label)}</h2>
     <dl><dt>Node</dt><dd>${esc(n.node)}</dd>
     <dt>Endpoints</dt><dd>${n.endpoints.map(esc).join('<br>')}</dd>
-    <dt>Identifier classes</dt><dd>${n.identifiers.map((i) => esc(i.class) + (i.locally_recognized ? ' (recognized locally)' : '')).join(', ')}</dd></dl></article>`).join('');
+    <dt>Identifier classes</dt><dd>${n.identifiers.map((i) => esc(i.class) + (i.locally_recognized ? ' (recognized locally)' : '')).join(', ')}</dd></dl>
+    <button data-communicate="${esc(n.node)}">Communicate with ${esc(n.daemon)}</button></article>`).join('')
+    + '<p class="hint" id="communicate-status"></p>';
+  document.querySelectorAll('[data-communicate]').forEach((b) => b.addEventListener('click', async () => {
+    const node = b.dataset.communicate;
+    if (['localhost', '127.0.0.1'].includes(location.hostname)) {
+      const r = await fetch('/api/endpoint-map/communicate', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ node, payload: 'synthetic-signal-pulse' }) });
+      const d = await r.json();
+      $('#communicate-status').textContent = r.ok
+        ? `${d.session_id}: ${d.from_node} (${d.kind}) → ${d.to_daemon}/${d.tele_number} · ack ${d.acknowledgment.status}`
+        : `Rejected: ${d.detail || d.error}`;
+      log('node communication', $('#communicate-status').textContent);
+    } else {
+      $('#communicate-status').textContent = `Static-page model: ${node} pulse routed to its daemon through analog → micro → digital → protocol → daemon (SIMULATED). Run locally for live daemon-process delivery.`;
+      log('node communication', $('#communicate-status').textContent);
+    }
+  }));
 }
 refreshEndpointMap();

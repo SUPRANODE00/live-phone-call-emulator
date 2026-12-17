@@ -462,3 +462,25 @@ test('endpoint map: human/hardware/wetware nodes, hashed identifiers only', asyn
     assert.equal(live.nodes.length, 5);
   });
 });
+
+const { communicate } = require('../lib/endpoint-map');
+
+test('node-daemon communication: queued offline, delivered, unknown node', async () => {
+  const offline = await communicate({ node: 'HW-PHONE', payload: 'ping' },
+    async () => { throw new Error('offline'); });
+  assert.equal(offline.acknowledgment.status, 'queued_daemon_offline');
+  assert.equal(offline.to_daemon, 'SOLAR-02');
+  const delivered = await communicate({ node: 'HUMAN-SELF-4179' },
+    async () => ({ ok: true, json: async () => ({ queued: true }) }));
+  assert.equal(delivered.acknowledgment.status, 'delivered_to_daemon_process');
+  await assert.rejects(() => communicate({ node: 'NOPE' }), /unknown node/);
+  await withServer(async (base) => {
+    const res = await fetch(`${base}/api/endpoint-map/communicate`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ node: 'WETWARE-STREAM', payload: 'telemetry-pulse' }),
+    });
+    const session = await res.json();
+    assert.equal(res.status, 202);
+    assert.ok(session.session_id.startsWith('COM-'));
+  });
+});

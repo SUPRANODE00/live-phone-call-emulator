@@ -204,10 +204,10 @@ addresses are never committed or published; hashed identity only,
 local recognition via environment variables.
 Detail: [docs/HARDWARE-SPECTRUM.md](docs/HARDWARE-SPECTRUM.md).
 
-## Endpoint-Identifier Map (v2.4)
+## Endpoint-Identifier Map (v2.5)
 
 Human / hardware / wetware nodes with daemons, endpoints, and
-identifier classes attached (`GET /api/endpoint-map`). Raw
+identifier classes attached (`GET /api/endpoint-map`), each node able to communicate into its daemon (`POST /api/endpoint-map/communicate`). Raw
 identifier values never committed, published, or stored.
 Detail: [docs/ENDPOINT-MAP.md](docs/ENDPOINT-MAP.md).
 
