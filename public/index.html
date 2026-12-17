@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Live Phone Call Emulator — D3M13N CAPSULECRAFT</title>
+<meta name="description" content="Simulated dual-daemon phone-call emulator: ZENITH-01 TEL-001 and SOLAR-02 TEL-002 Tele-Address WebSocket relay. No real calls or RF.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <p class="kicker">D3M13N 𖤐 CAPSULECRAFT · AIRLINK Tele-Address v1.1</p>
+  <h1>Live Phone Call Emulator</h1>
+  <p class="sub">Two virtual daemons, independently addressable by Tele-Number, exchanging synthetic signal pulses through a controlled bridge.</p>
+  <p class="banner"><strong>SIMULATED ONLY.</strong> All pins and energy pulses are simulated. No actual phone calls, RF transmissions, or physical electrical conduction. Tele-Numbers are internal proposed addresses — not public telephone numbers or carrier-assigned URLs. <code>external_actions_enabled=false</code></p>
+  <p>Status: <span id="status" class="pill">starting…</span> <span id="mode" class="pill muted"></span></p>
+</header>
+
+<main>
+  <section class="grid" id="daemons" aria-label="Tele-Address registry"></section>
+
+  <section class="panel">
+    <h2>This tab is</h2>
+    <div class="row" role="group" aria-label="Choose daemon identity for this tab">
+      <button data-identity="TEL-001">ZENITH-01 · TEL-001</button>
+      <button data-identity="TEL-002">SOLAR-02 · TEL-002</button>
+    </div>
+    <p class="hint">Open this page in two tabs: set one tab to ZENITH-01 and the other to SOLAR-02, then send pulses either way.</p>
+    <h2>Dial by Tele-Address</h2>
+    <div class="row">
+      <input id="dial" value="TEL-002" aria-label="Destination Tele-Number or Tele-URL" autocomplete="off">
+      <input id="payload" value="synthetic-signal-pulse" aria-label="Pulse payload" autocomplete="off">
+      <button id="send" class="primary">Send pulse</button>
+      <button id="reverse">Reverse direction</button>
+    </div>
+    <p class="hint">Accepts <code>TEL-001</code>, <code>TEL-002</code>, <code>tele://zenith-01</code>, or <code>tele://solar-02</code>. Every pulse gets a timestamped delivery acknowledgment.</p>
+  </section>
+
+  <section class="panel">
+    <h2>Signal ledger <span class="muted">(UTC, this tab)</span></h2>
+    <ol id="ledger" reversed></ol>
+  </section>
+
+  <section class="panel">
+    <h2>Architecture</h2>
+<pre>TELE-ADDRESS REGISTRY
+          |
+  SIGNAL ROUTING ENGINE
+          |
+    WEBSOCKET BRIDGE
+          |
+   +------+------+
+   |             |
+ZENITH-01     SOLAR-02
+TEL-001       TEL-002
+tele://       tele://
+zenith-01     solar-02
+   |             |
+VIRTUAL OS    VIRTUAL OS
+CIRCUIT A     CIRCUIT B
+TX / RX       TX / RX
+   +------+------+
+          |
+    SIGNAL LEDGER</pre>
+    <p class="hint">On GitHub Pages there is no server, so tabs talk over an in-browser simulated bridge (BroadcastChannel). Run <code>npm start</code> locally / in Termux for the real WebSocket relay on <code>http://localhost:3000</code>, with diagnostics at <code>/health</code>, <code>/api/tele-addresses</code>, <code>/tele/TEL-001</code> and <code>/tele/TEL-002</code>. Both daemons currently share one WebSocket server; independent daemon processes are the next milestone.</p>
+  </section>
+</main>
+<footer>Erik Ivan Rivera, DBA D3M13N 𖤐 CAPSULECRAFT · Repository: SUPRANODE00/live-phone-call-emulator</footer>
+<script src="app.js"></script>
+</body>
+</html>

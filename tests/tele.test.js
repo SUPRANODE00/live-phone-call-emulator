@@ -1,0 +1,97 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const WebSocket = require('ws');
+const { DAEMONS, resolveTeleAddress, peerOf } = require('../lib/tele-registry');
+const { createRelayServer } = require('../server');
+
+test('registry assigns ZENITH-01/TEL-001 and SOLAR-02/TEL-002', () => {
+  assert.equal(DAEMONS.length, 2);
+  assert.equal(resolveTeleAddress('TEL-001').daemon_id, 'ZENITH-01');
+  assert.equal(resolveTeleAddress('tele://solar-02').tele_number, 'TEL-002');
+  assert.equal(resolveTeleAddress('zenith-01').tele_url, 'tele://zenith-01');
+  assert.equal(resolveTeleAddress('TEL-999'), null);
+  assert.equal(peerOf(DAEMONS[0]).daemon_id, 'SOLAR-02');
+});
+
+async function withServer(fn) {
+  const { server, wss } = createRelayServer();
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const base = `http://127.0.0.1:${server.address().port}`;
+  try { await fn(base); } finally {
+    for (const c of wss.clients) c.terminate();
+    await new Promise((r) => wss.close(r));
+    await new Promise((r) => server.close(r));
+  }
+}
+const nextMsg = (ws, type) => new Promise((resolve, reject) => {
+  const timer = setTimeout(() => reject(new Error(`timeout waiting ${type}`)), 3000);
+  const on = (raw) => {
+    const m = JSON.parse(String(raw));
+    if (m.type === type) { clearTimeout(timer); ws.off('message', on); resolve(m); }
+  };
+  ws.on('message', on);
+});
+
+test('diagnostic endpoints report registry and health', async () => {
+  await withServer(async (base) => {
+    const health = await (await fetch(`${base}/health`)).json();
+    assert.equal(health.status, 'ok');
+    assert.equal(health.state, 'SIMULATED');
+    assert.equal(health.external_actions_enabled, false);
+
+    const reg = await (await fetch(`${base}/api/tele-addresses`)).json();
+    assert.deepEqual(reg.daemons.map((d) => d.tele_number), ['TEL-001', 'TEL-002']);
+
+    const zen = await (await fetch(`${base}/tele/TEL-001`)).json();
+    assert.equal(zen.daemon_id, 'ZENITH-01');
+    assert.equal(zen.virtual_os, 'ZENITH CORE');
+
+    const missing = await fetch(`${base}/tele/TEL-999`);
+    assert.equal(missing.status, 404);
+  });
+});
+
+test('pulse routes by Tele-Number with timestamped ack; offline pulses queue', async () => {
+  await withServer(async (base) => {
+    const wsBase = base.replace('http:', 'ws:');
+    const a = new WebSocket(wsBase);
+    await nextMsg(a, 'welcome');
+    a.send(JSON.stringify({ type: 'register', address: 'tele://zenith-01' }));
+    const regA = await nextMsg(a, 'registered');
+    assert.equal(regA.tele_number, 'TEL-001');
+
+    // SOLAR offline -> queued ack, then delivered on register.
+    a.send(JSON.stringify({ type: 'pulse', to: 'TEL-002', payload: 'first-pulse' }));
+    const ack1 = await nextMsg(a, 'ack');
+    assert.equal(ack1.status, 'queued_destination_offline');
+    assert.ok(ack1.timestamp_utc.endsWith('Z'));
+
+    const b = new WebSocket(wsBase);
+    await nextMsg(b, 'welcome');
+    const queuedPulse = nextMsg(b, 'pulse');
+    b.send(JSON.stringify({ type: 'register', address: 'TEL-002' }));
+    await nextMsg(b, 'registered');
+    const qp = await queuedPulse;
+    assert.equal(qp.from, 'TEL-001');
+    assert.equal(qp.was_queued, true);
+
+    // Now online: delivered both directions.
+    const gotByB = nextMsg(b, 'pulse');
+    a.send(JSON.stringify({ type: 'pulse', to: 'tele://solar-02', payload: 'second-pulse' }));
+    const ack2 = await nextMsg(a, 'ack');
+    assert.equal(ack2.status, 'delivered');
+    assert.equal((await gotByB).payload, 'second-pulse');
+
+    const gotByA = nextMsg(a, 'pulse');
+    b.send(JSON.stringify({ type: 'pulse', to: 'TEL-001', payload: 'reply-pulse' }));
+    assert.equal((await nextMsg(b, 'ack')).status, 'delivered');
+    assert.equal((await gotByA).from, 'TEL-002');
+
+    // Unknown destination is rejected, never guessed.
+    a.send(JSON.stringify({ type: 'pulse', to: 'TEL-999' }));
+    assert.equal((await nextMsg(a, 'ack')).status, 'rejected_unknown_destination');
+
+    a.close(); b.close();
+  });
+});

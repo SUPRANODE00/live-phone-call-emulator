@@ -1,0 +1,231 @@
+'use strict';
+
+/**
+ * live-phone-call-emulator v1.1 — AIRLINK Tele-Address
+ * D3M13N CAPSULECRAFT — Erik Ivan Rivera
+ *
+ * One Node.js WebSocket relay shared by two virtual daemon identities:
+ *   ZENITH-01  TEL-001  tele://zenith-01  (Origin / Transmitter)
+ *   SOLAR-02   TEL-002  tele://solar-02   (Receiver)
+ *
+ * Safety boundary: every pin and energy pulse here is SIMULATED.
+ * No actual phone calls, RF transmissions, or physical electrical
+ * conduction occur. Tele-Numbers are internal proposed addresses,
+ * not public telephone numbers or carrier-assigned URLs.
+ * external_actions_enabled=false.
+ */
+const http = require('node:http');
+const fs = require('node:fs');
+const path = require('node:path');
+const crypto = require('node:crypto');
+const { WebSocketServer } = require('ws');
+const { DAEMONS, resolveTeleAddress } = require('./lib/tele-registry');
+
+const PUBLIC_DIR = path.join(__dirname, 'public');
+const MIME = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+};
+const LEDGER_LIMIT = 500;
+const QUEUE_LIMIT = 100;
+
+const nowUtc = () => new Date().toISOString();
+
+function createRelayServer() {
+  const startedAt = Date.now();
+  const ledger = [];
+  const clients = new Map(); // session_id -> { ws, tele_number, daemon_id, connected_at }
+  const queues = new Map(DAEMONS.map((d) => [d.tele_number, []]));
+
+  function record(event) {
+    ledger.push(event);
+    if (ledger.length > LEDGER_LIMIT) ledger.splice(0, ledger.length - LEDGER_LIMIT);
+    return event;
+  }
+
+  function presence() {
+    return DAEMONS.map((d) => {
+      const sessions = [...clients.entries()]
+        .filter(([, c]) => c.tele_number === d.tele_number)
+        .map(([session_id, c]) => ({ session_id, connected_at: c.connected_at }));
+      return { ...d, online: sessions.length > 0, sessions, queued_pulses: queues.get(d.tele_number).length };
+    });
+  }
+
+  function sendJson(res, status, body) {
+    const text = JSON.stringify(body, null, 2);
+    res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+    res.end(text);
+  }
+
+  const server = http.createServer((req, res) => {
+    let url;
+    try { url = new URL(req.url, 'http://localhost'); } catch { return sendJson(res, 400, { error: 'bad_url' }); }
+    const pathname = decodeURIComponent(url.pathname);
+
+    if (pathname === '/health') {
+      return sendJson(res, 200, {
+        status: 'ok',
+        service: 'live-phone-call-emulator',
+        version: '1.1.0',
+        state: 'SIMULATED',
+        external_actions_enabled: false,
+        timestamp_utc: nowUtc(),
+        uptime_seconds: Math.floor((Date.now() - startedAt) / 1000),
+        connections: clients.size,
+        ledger_events: ledger.length,
+        daemons: presence().map(({ daemon_id, tele_number, tele_url, online }) => ({ daemon_id, tele_number, tele_url, online })),
+      });
+    }
+    if (pathname === '/api/tele-addresses') {
+      return sendJson(res, 200, {
+        registry: 'TELE-ADDRESS REGISTRY v1.0',
+        note: 'Internal proposed addresses only — not public telephone numbers or carrier-assigned URLs. Logical endpoints 127.0.0.1:3101/:3102 are reserved for independent daemon processes; v1.1 shares this relay.',
+        state: 'SIMULATED',
+        external_actions_enabled: false,
+        timestamp_utc: nowUtc(),
+        daemons: presence(),
+      });
+    }
+    if (pathname === '/api/ledger') {
+      return sendJson(res, 200, { state: 'SIMULATED', timestamp_utc: nowUtc(), events: ledger.slice(-100) });
+    }
+    if (pathname.startsWith('/tele/')) {
+      const daemon = resolveTeleAddress(pathname.slice('/tele/'.length));
+      if (!daemon) return sendJson(res, 404, { error: 'unknown_tele_address', address: pathname.slice('/tele/'.length), known: DAEMONS.map((d) => d.tele_number) });
+      const diag = presence().find((d) => d.tele_number === daemon.tele_number);
+      return sendJson(res, 200, {
+        ...diag,
+        state: 'SIMULATED',
+        external_actions_enabled: false,
+        timestamp_utc: nowUtc(),
+        recent_events: ledger.filter((e) => e.from === daemon.tele_number || e.to === daemon.tele_number).slice(-25),
+      });
+    }
+
+    // Static files from public/ only, with traversal guard.
+    const rel = pathname === '/' ? 'index.html' : pathname.replace(/^\/+/, '');
+    const filePath = path.resolve(PUBLIC_DIR, rel);
+    if (!filePath.startsWith(PUBLIC_DIR + path.sep) && filePath !== path.join(PUBLIC_DIR, 'index.html')) {
+      return sendJson(res, 403, { error: 'forbidden' });
+    }
+    fs.readFile(filePath, (err, data) => {
+      if (err) return sendJson(res, 404, { error: 'not_found', path: pathname });
+      res.writeHead(200, { 'Content-Type': MIME[path.extname(filePath)] || 'application/octet-stream', 'Cache-Control': 'no-store' });
+      res.end(data);
+    });
+  });
+
+  const wss = new WebSocketServer({ server });
+
+  function wsSend(ws, obj) {
+    if (ws.readyState === ws.OPEN) ws.send(JSON.stringify(obj));
+  }
+
+  wss.on('connection', (ws) => {
+    const session_id = crypto.randomUUID();
+    clients.set(session_id, { ws, tele_number: null, daemon_id: null, connected_at: nowUtc() });
+    wsSend(ws, {
+      type: 'welcome',
+      session_id,
+      timestamp_utc: nowUtc(),
+      state: 'SIMULATED',
+      external_actions_enabled: false,
+      registry: DAEMONS,
+      hint: 'Send {"type":"register","address":"TEL-001"} then {"type":"pulse","to":"TEL-002","payload":"..."}.',
+    });
+
+    ws.on('message', (raw) => {
+      let msg;
+      try { msg = JSON.parse(String(raw)); } catch {
+        return wsSend(ws, { type: 'error', error: 'invalid_json', session_id, timestamp_utc: nowUtc() });
+      }
+      const client = clients.get(session_id);
+
+      if (msg.type === 'ping') {
+        return wsSend(ws, { type: 'pong', session_id, timestamp_utc: nowUtc() });
+      }
+
+      if (msg.type === 'register') {
+        const daemon = resolveTeleAddress(msg.address || msg.tele_number || msg.daemon_id);
+        if (!daemon) {
+          return wsSend(ws, { type: 'error', error: 'unknown_tele_address', address: msg.address || null, session_id, timestamp_utc: nowUtc() });
+        }
+        client.tele_number = daemon.tele_number;
+        client.daemon_id = daemon.daemon_id;
+        const event = record({
+          event_id: crypto.randomUUID(), kind: 'register', from: daemon.tele_number, to: null,
+          daemon_id: daemon.daemon_id, session_id, timestamp_utc: nowUtc(), state: 'SIMULATED',
+        });
+        wsSend(ws, { type: 'registered', ...daemon, session_id, timestamp_utc: event.timestamp_utc, event_id: event.event_id });
+        // Deliver anything queued while this daemon was offline.
+        const queued = queues.get(daemon.tele_number).splice(0);
+        for (const pulse of queued) wsSend(ws, { ...pulse, delivered_at_utc: nowUtc(), was_queued: true });
+        return;
+      }
+
+      if (msg.type === 'pulse') {
+        const dest = resolveTeleAddress(msg.to);
+        const event_id = typeof msg.event_id === 'string' && msg.event_id ? msg.event_id : crypto.randomUUID();
+        if (!client.tele_number) {
+          return wsSend(ws, { type: 'ack', event_id, status: 'rejected_unregistered', error: 'Register a Tele-Address before sending pulses.', session_id, timestamp_utc: nowUtc() });
+        }
+        if (!dest) {
+          return wsSend(ws, { type: 'ack', event_id, status: 'rejected_unknown_destination', to: msg.to || null, session_id, timestamp_utc: nowUtc() });
+        }
+        const pulse = {
+          type: 'pulse',
+          event_id,
+          from: client.tele_number,
+          from_daemon: client.daemon_id,
+          to: dest.tele_number,
+          to_daemon: dest.daemon_id,
+          to_tele_url: dest.tele_url,
+          payload: typeof msg.payload === 'string' ? msg.payload.slice(0, 500) : 'synthetic-signal-pulse',
+          timestamp_utc: nowUtc(),
+          state: 'SIMULATED',
+          external_actions_enabled: false,
+        };
+        let delivered = 0;
+        for (const [, c] of clients) {
+          if (c.tele_number === dest.tele_number && c.ws !== ws) { wsSend(c.ws, pulse); delivered += 1; }
+        }
+        let status = 'delivered';
+        if (delivered === 0) {
+          const q = queues.get(dest.tele_number);
+          if (q.length < QUEUE_LIMIT) q.push(pulse);
+          status = 'queued_destination_offline';
+        }
+        record({ event_id, kind: 'pulse', from: pulse.from, to: pulse.to, status, delivered_sessions: delivered, session_id, timestamp_utc: pulse.timestamp_utc, state: 'SIMULATED' });
+        return wsSend(ws, {
+          type: 'ack', event_id, status, from: pulse.from, to: pulse.to,
+          delivered_sessions: delivered, session_id, timestamp_utc: nowUtc(), state: 'SIMULATED',
+        });
+      }
+
+      return wsSend(ws, { type: 'error', error: 'unknown_message_type', session_id, timestamp_utc: nowUtc() });
+    });
+
+    ws.on('close', () => clients.delete(session_id));
+    ws.on('error', () => clients.delete(session_id));
+  });
+
+  return { server, wss, ledger, clients, queues };
+}
+
+if (require.main === module) {
+  const port = Number(process.env.PORT || 3000);
+  const host = process.env.HOST || '127.0.0.1';
+  const { server } = createRelayServer();
+  server.listen(port, host, () => {
+    console.log(`live-phone-call-emulator v1.1 SIMULATED relay on http://${host}:${port}`);
+    console.log('ZENITH-01 TEL-001 tele://zenith-01 | SOLAR-02 TEL-002 tele://solar-02');
+    console.log('Diagnostics: /health  /api/tele-addresses  /tele/TEL-001  /tele/TEL-002');
+  });
+}
+
+module.exports = { createRelayServer };
