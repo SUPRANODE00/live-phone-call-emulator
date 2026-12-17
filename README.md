@@ -179,6 +179,14 @@ pole, acknowledgment, provenance, and continuity resume. RAT =
 Radio Access Technology, not Remote Access Tool.
 Detail: [docs/MULTIMODAL-PIPELINE.md](docs/MULTIMODAL-PIPELINE.md).
 
+## Spatial Discovery Receiver (v2.0)
+
+BLE scan receiver for AIRLINK beacons: payload decode, daemon +
+hovercraft identification, RSSI/distance/within-radius tracking,
+Android `BleScanner` (opt-in), authenticated observation reporting,
+labelled simulated scan.
+Detail: [docs/DISCOVERY-RECEIVER.md](docs/DISCOVERY-RECEIVER.md).
+
 ## Test
 
 ```bash

@@ -9,7 +9,7 @@
 </head>
 <body>
 <header>
-  <p class="kicker">D3M13N 𖤐 CAPSULECRAFT · AIRLINK Tele-Address + Android-Antenna + Antipodal + Multimodal Pipeline v1.9</p>
+  <p class="kicker">D3M13N 𖤐 CAPSULECRAFT · AIRLINK Tele-Address + Android-Antenna + Antipodal + Discovery Receiver v2.0</p>
   <h1>Live Phone Call Emulator</h1>
   <p class="sub">Two virtual daemons, independently addressable by Tele-Number, exchanging synthetic signal pulses through a controlled bridge.</p>
   <p class="banner"><strong>SIMULATED ONLY.</strong> All pins and energy pulses are simulated. No actual phone calls, RF transmissions, or physical electrical conduction. Tele-Numbers are internal proposed addresses — not public telephone numbers or carrier-assigned URLs. <code>external_actions_enabled=false</code></p>
@@ -96,6 +96,13 @@
       <button id="tx-send" class="primary">Transmit (simulated)</button>
     </div>
     <p class="hint" id="tx-status"></p>
+  </section>
+
+  <section class="panel" aria-label="Spatial Discovery Receiver">
+    <h2>Spatial Discovery Receiver <span class="muted">BLE beacon scan</span></h2>
+    <p class="hint">Receiving half of spatial discoverability: decodes AIRLINK advertisements, identifies daemon + hovercraft, tracks advertised radius/elevation with RSSI and estimated distance. Real scanning runs in the Android companion after Nearby Devices permission + START SCAN; the scan below is labelled SIMULATED. No GPS, IMEI, phone number, or stable MAC stored.</p>
+    <div class="row"><button id="scan-sim" class="primary">Run simulated scan</button></div>
+    <div class="grid" id="receiver"></div>
   </section>
 
   <section class="panel">

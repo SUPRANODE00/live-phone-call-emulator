@@ -473,3 +473,45 @@ $('#tx-send').addEventListener('click', async () => {
   }
 });
 refreshModalities();
+
+/* Spatial Discovery Receiver panel. */
+const RECEIVER_PROFILES = [
+  ['AIRLINK-A', 'ZENITH-01', 'HOVERCRAFT-A', 250, 30], ['AIRLINK-B', 'SOLAR-02', 'HOVERCRAFT-B', 225, 25],
+  ['AIRLINK-C', 'LUNA-03', 'HOVERCRAFT-C', 250, 30], ['AIRLINK-D', 'ECLIPSE-04', 'HOVERCRAFT-D', 225, 25],
+];
+function renderReceiver(beacons) {
+  $('#receiver').innerHTML = beacons.map((b) => `
+    <article class="card"><p class="kicker">${esc(b.discovery_id)} · ${esc(b.tele_number || '')}</p>
+    <h2>${esc(b.daemon_id)}</h2>
+    <dl><dt>Hovercraft</dt><dd>${esc(b.hovercraft_id)}</dd>
+    <dt>Advertised radius / elevation</dt><dd>${esc(b.advertised_radius_ft)} ft / ${esc(b.advertised_elevation_ft)} ft</dd>
+    <dt>Observed</dt><dd>${b.observed ? `${esc(b.observation.state)} · RSSI ${esc(b.observation.rssi_dbm)} dBm · est. ${esc(b.observation.estimated_distance_ft)} ft · within radius: ${b.observation.within_advertised_radius}` : 'not yet'}</dd></dl></article>`).join('');
+}
+async function refreshReceiver() {
+  if (['localhost', '127.0.0.1'].includes(location.hostname)) {
+    try { renderReceiver((await (await fetch('/api/discovery/receiver')).json()).beacons); return; } catch { /* fall through */ }
+  }
+  renderReceiver(RECEIVER_PROFILES.map(([id, daemon, hov, r, e], i) => ({
+    discovery_id: id, daemon_id: daemon, tele_number: `TEL-00${i + 1}`, hovercraft_id: hov,
+    advertised_radius_ft: r, advertised_elevation_ft: e, observed: false, observation: null,
+  })));
+}
+$('#scan-sim').addEventListener('click', async () => {
+  if (['localhost', '127.0.0.1'].includes(location.hostname)) {
+    await fetch('/api/discovery/receiver/simulated-scan', { method: 'POST' });
+    refreshReceiver();
+    log('discovery receiver', 'simulated scan complete (SIMULATED)');
+  } else {
+    renderReceiver(RECEIVER_PROFILES.map(([id, daemon, hov, r, e], i) => {
+      const rssi = -58 - i * 7;
+      const dist = Math.round(Math.pow(10, (-59 - rssi) / 20) * 3.28084 * 10) / 10;
+      return {
+        discovery_id: id, daemon_id: daemon, tele_number: `TEL-00${i + 1}`, hovercraft_id: hov,
+        advertised_radius_ft: r, advertised_elevation_ft: e, observed: true,
+        observation: { state: 'SIMULATED', rssi_dbm: rssi, estimated_distance_ft: dist, within_advertised_radius: dist <= r },
+      };
+    }));
+    log('discovery receiver', 'static-page simulated scan (SIMULATED)');
+  }
+});
+refreshReceiver();

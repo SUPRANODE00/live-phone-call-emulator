@@ -70,6 +70,34 @@ class MainActivity : Activity() {
             })
             layout.addView(row)
         }
+        // Spatial Discovery Receiver: opt-in BLE scan for AIRLINK beacons.
+        val scanRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        scanRow.addView(Button(this).apply {
+            text = "Start scan"
+            setOnClickListener {
+                if (Build.VERSION.SDK_INT >= 31 &&
+                    checkSelfPermission(Manifest.permission.BLUETOOTH_SCAN) != PackageManager.PERMISSION_GRANTED) {
+                    requestPermissions(arrayOf(Manifest.permission.BLUETOOTH_SCAN), 3)
+                    statusView.text = "Grant Nearby Devices permission, then press Start scan again."
+                } else {
+                    BleScanner.start(this@MainActivity, { obs ->
+                        runOnUiThread {
+                            statusView.text = "${obs.discoveryId} ${obs.daemonId}/${obs.hovercraftId} " +
+                                "radius ${obs.radiusFt} ft elev ${obs.elevationFt} ft RSSI ${obs.rssiDbm} dBm"
+                        }
+                        reportObservation(obs)
+                    }, { statusView.text = it })
+                }
+            }
+        })
+        scanRow.addView(Button(this).apply {
+            text = "Stop scan"
+            setOnClickListener {
+                BleScanner.stop(this@MainActivity)
+                statusView.text = "Scan stopped"
+            }
+        })
+        layout.addView(scanRow)
         layout.addView(statusView)
         setContentView(layout)
 
@@ -77,6 +105,31 @@ class MainActivity : Activity() {
             requestPermissions(arrayOf(Manifest.permission.READ_PHONE_STATE), 1)
         }
         sendButton.setOnClickListener { sendSnapshot() }
+    }
+
+    private fun reportObservation(obs: BleScanner.Observation) {
+        val base = serverInput.text.toString().trim().trimEnd('/')
+        val key = keyInput.text.toString()
+        if (base.isEmpty() || key.isEmpty()) return
+        Thread {
+            try {
+                val conn = java.net.URL("$base/api/discovery/receiver/observations")
+                    .openConnection() as java.net.HttpURLConnection
+                conn.requestMethod = "POST"
+                conn.setRequestProperty("Content-Type", "application/json")
+                conn.setRequestProperty("X-Airlink-Device-Key", key)
+                conn.doOutput = true
+                val body = JSONObject()
+                    .put("payload_hex", obs.payloadHex)
+                    .put("rssi_dbm", obs.rssiDbm)
+                    .toString()
+                conn.outputStream.use { it.write(body.toByteArray()) }
+                conn.responseCode // observation accepted or rejected server-side
+                conn.disconnect()
+            } catch (e: Exception) {
+                // Relay unreachable: observation stays local to the status view.
+            }
+        }.start()
     }
 
     private fun snapshot(): JSONObject {

@@ -384,3 +384,31 @@ test('multimodal pipeline: broker, increments, ack, continuity, O-RAN unavailabl
     assert.equal(fetched.session_id, sent.session_id);
   });
 });
+
+const { createReceiver, estimateDistanceFt } = require('../lib/discovery-receiver');
+
+test('discovery receiver: decode, simulated scan, identifier rejection, auth', async () => {
+  const receiver = createReceiver();
+  const obs = receiver.ingest({ payload_hex: '01010100fa001e3f', rssi_dbm: -65 });
+  assert.equal(obs.daemon_id, 'ZENITH-01');
+  assert.equal(obs.hovercraft_id, 'HOVERCRAFT-A');
+  assert.equal(obs.radius_ft, 250);
+  assert.ok(obs.estimated_distance_ft > 0);
+  assert.throws(() => receiver.ingest({ discovery_id: 'AIRLINK-B', mac_address: 'AA:BB' }), /identifier/);
+  assert.equal(receiver.simulatedScan(12345).length, 4);
+  assert.equal(receiver.snapshot().beacons.filter((b) => b.observed).length, 4);
+  assert.ok(estimateDistanceFt(-59) > 3 && estimateDistanceFt(-59) < 3.6);
+
+  await withServer(async (base) => {
+    const snap = await (await fetch(`${base}/api/discovery/receiver`)).json();
+    assert.equal(snap.beacons.length, 4);
+    const scan = await (await fetch(`${base}/api/discovery/receiver/simulated-scan`, { method: 'POST' })).json();
+    assert.equal(scan.state, 'SIMULATED');
+    assert.equal(scan.observations.length, 4);
+    const unauth = await fetch(`${base}/api/discovery/receiver/observations`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ discovery_id: 'AIRLINK-A', rssi_dbm: -60 }),
+    });
+    assert.ok([401, 503].includes(unauth.status));
+  });
+});

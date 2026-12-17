@@ -28,6 +28,7 @@ const discovery = require('./lib/discovery');
 const orthogonal = require('./lib/orthogonal');
 const { createIntersectionEngine } = require('./lib/intersection-engine');
 const { createPipeline } = require('./lib/multimodal-pipeline');
+const { createReceiver } = require('./lib/discovery-receiver');
 
 const PUBLIC_DIR = path.join(__dirname, 'public');
 const MIME = {
@@ -47,6 +48,7 @@ function createRelayServer({ deviceKey = process.env.AIRLINK_DEVICE_KEY || null 
   const deviceTelemetry = createDeviceTelemetryStore();
   const intersectionEngine = createIntersectionEngine();
   const multimodalPipeline = createPipeline();
+  const discoveryReceiver = createReceiver();
   const startedAt = Date.now();
   const ledger = [];
   const clients = new Map(); // session_id -> { ws, tele_number, daemon_id, connected_at }
@@ -82,7 +84,7 @@ function createRelayServer({ deviceKey = process.env.AIRLINK_DEVICE_KEY || null 
       return sendJson(res, 200, {
         status: 'ok',
         service: 'live-phone-call-emulator',
-        version: '1.9.0',
+        version: '2.0.0',
         antenna_module: 'AIRLINK Android-Antenna v1.2 (SIMULATED, no physical antenna access)',
         state: 'SIMULATED',
         external_actions_enabled: false,
@@ -153,6 +155,28 @@ function createRelayServer({ deviceKey = process.env.AIRLINK_DEVICE_KEY || null 
         if (!found) return sendJson(res, 404, { error: 'unknown_tele_address' });
         return sendJson(res, 200, pick(found));
       }
+    }
+    if (pathname === '/api/discovery/receiver' && req.method === 'GET') {
+      return sendJson(res, 200, discoveryReceiver.snapshot());
+    }
+    if (pathname === '/api/discovery/receiver/simulated-scan' && req.method === 'POST') {
+      const results = discoveryReceiver.simulatedScan();
+      record({ event_id: crypto.randomUUID(), kind: 'discovery_simulated_scan', from: 'DISCOVERY-RECEIVER', to: null, beacons: results.length, timestamp_utc: new Date().toISOString(), state: 'SIMULATED' });
+      return sendJson(res, 200, { state: 'SIMULATED', observations: results });
+    }
+    if (pathname === '/api/discovery/receiver/observations' && req.method === 'POST') {
+      if (!deviceKey) return sendJson(res, 503, { error: 'pairing_not_configured', note: 'Set AIRLINK_DEVICE_KEY in the server environment to enable companion pairing.' });
+      if (!keyMatches(req.headers['x-airlink-device-key'], deviceKey)) return sendJson(res, 401, { error: 'invalid_pairing_key' });
+      let body = '';
+      req.on('data', (c) => { body += c; if (body.length > 8192) req.destroy(); });
+      req.on('end', () => {
+        try {
+          const observation = discoveryReceiver.ingest(JSON.parse(body || '{}'));
+          record({ event_id: crypto.randomUUID(), kind: 'discovery_observation', from: observation.discovery_id, to: null, rssi_dbm: observation.rssi_dbm, timestamp_utc: observation.last_seen_utc, state: 'DEVICE_REPORTED' });
+          return sendJson(res, 202, { status: 'accepted', observation });
+        } catch (e) { return sendJson(res, 400, { error: e.code || 'invalid_observation', detail: e.message }); }
+      });
+      return;
     }
     if (pathname === '/api/discovery') return sendJson(res, 200, discovery.registry());
     if (pathname.startsWith('/api/discovery/')) {
@@ -348,7 +372,7 @@ if (require.main === module) {
   const host = process.env.HOST || '127.0.0.1';
   const { server } = createRelayServer();
   server.listen(port, host, () => {
-    console.log(`live-phone-call-emulator v1.9 SIMULATED relay on http://${host}:${port}`);
+    console.log(`live-phone-call-emulator v2.0 SIMULATED relay on http://${host}:${port}`);
     console.log('ZENITH-01 TEL-001 tele://zenith-01 | SOLAR-02 TEL-002 tele://solar-02');
     console.log('Diagnostics: /health  /api/tele-addresses  /tele/TEL-001  /tele/TEL-002  /api/antenna  /api/antipodal');
   });
