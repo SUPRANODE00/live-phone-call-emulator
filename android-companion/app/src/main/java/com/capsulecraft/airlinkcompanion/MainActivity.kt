@@ -45,7 +45,32 @@ class MainActivity : Activity() {
         val sendButton = Button(this).apply { text = "Send snapshot" }
         statusView = TextView(this)
         layout.addView(serverInput); layout.addView(keyInput)
-        layout.addView(sendButton); layout.addView(statusView)
+        layout.addView(sendButton)
+        // Opt-in BLE discovery beacons, one START/STOP pair per daemon.
+        for (profile in BleAdvertiser.PROFILES) {
+            val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            row.addView(Button(this).apply {
+                text = "Start ${profile.daemonId} beacon"
+                setOnClickListener {
+                    if (Build.VERSION.SDK_INT >= 31 &&
+                        checkSelfPermission(Manifest.permission.BLUETOOTH_ADVERTISE) != PackageManager.PERMISSION_GRANTED) {
+                        requestPermissions(arrayOf(Manifest.permission.BLUETOOTH_ADVERTISE), 2)
+                        statusView.text = "Grant Nearby Devices permission, then press Start again."
+                    } else {
+                        BleAdvertiser.start(this@MainActivity, profile) { statusView.text = it }
+                    }
+                }
+            })
+            row.addView(Button(this).apply {
+                text = "Stop ${profile.daemonId} beacon"
+                setOnClickListener {
+                    BleAdvertiser.stop(this@MainActivity, profile)
+                    statusView.text = "${profile.daemonId} beacon stopped"
+                }
+            })
+            layout.addView(row)
+        }
+        layout.addView(statusView)
         setContentView(layout)
 
         if (checkSelfPermission(Manifest.permission.READ_PHONE_STATE) != PackageManager.PERMISSION_GRANTED) {

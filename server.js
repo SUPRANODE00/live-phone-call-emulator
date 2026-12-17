@@ -24,6 +24,8 @@ const { antennaRegistry, antennaForAddress, virtualScan } = require('./lib/anten
 const { antipodalPair } = require('./lib/antipodal');
 const energyHovercraft = require('./lib/energy-hovercraft');
 const { keyMatches, createDeviceTelemetryStore } = require('./lib/device-telemetry');
+const discovery = require('./lib/discovery');
+const orthogonal = require('./lib/orthogonal');
 
 const PUBLIC_DIR = path.join(__dirname, 'public');
 const MIME = {
@@ -76,7 +78,7 @@ function createRelayServer({ deviceKey = process.env.AIRLINK_DEVICE_KEY || null 
       return sendJson(res, 200, {
         status: 'ok',
         service: 'live-phone-call-emulator',
-        version: '1.5.0',
+        version: '1.7.0',
         antenna_module: 'AIRLINK Android-Antenna v1.2 (SIMULATED, no physical antenna access)',
         state: 'SIMULATED',
         external_actions_enabled: false,
@@ -148,12 +150,22 @@ function createRelayServer({ deviceKey = process.env.AIRLINK_DEVICE_KEY || null 
         return sendJson(res, 200, pick(found));
       }
     }
+    if (pathname === '/api/discovery') return sendJson(res, 200, discovery.registry());
+    if (pathname.startsWith('/api/discovery/')) {
+      const found = discovery.forAddress(pathname.slice('/api/discovery/'.length));
+      return found ? sendJson(res, 200, found) : sendJson(res, 404, { error: 'unknown_discovery_profile' });
+    }
+    if (pathname === '/api/orthogonal-origin') return sendJson(res, 200, orthogonal.orthogonalOrigin());
     if (pathname === '/api/ledger') {
       return sendJson(res, 200, { state: 'SIMULATED', timestamp_utc: nowUtc(), events: ledger.slice(-100) });
     }
     if (pathname.startsWith('/tele/')) {
       const daemon = resolveTeleAddress(pathname.slice('/tele/'.length));
-      if (!daemon) return sendJson(res, 404, { error: 'unknown_tele_address', address: pathname.slice('/tele/'.length), known: DAEMONS.map((d) => d.tele_number) });
+      if (!daemon) {
+        const ortho = orthogonal.teleDiagnostic(pathname.slice('/tele/'.length));
+        if (ortho) return sendJson(res, 200, ortho);
+        return sendJson(res, 404, { error: 'unknown_tele_address', address: pathname.slice('/tele/'.length), known: [...DAEMONS.map((d) => d.tele_number), 'TEL-003', 'TEL-004'] });
+      }
       const diag = presence().find((d) => d.tele_number === daemon.tele_number);
       return sendJson(res, 200, {
         ...diag,
@@ -279,7 +291,7 @@ if (require.main === module) {
   const host = process.env.HOST || '127.0.0.1';
   const { server } = createRelayServer();
   server.listen(port, host, () => {
-    console.log(`live-phone-call-emulator v1.5 SIMULATED relay on http://${host}:${port}`);
+    console.log(`live-phone-call-emulator v1.7 SIMULATED relay on http://${host}:${port}`);
     console.log('ZENITH-01 TEL-001 tele://zenith-01 | SOLAR-02 TEL-002 tele://solar-02');
     console.log('Diagnostics: /health  /api/tele-addresses  /tele/TEL-001  /tele/TEL-002  /api/antenna  /api/antipodal');
   });

@@ -148,6 +148,18 @@ virtual modules, labelled device-reported. No IMEI/subscriber/cell
 identifiers; APK build is an Android Studio step (unverified here).
 Detail: [docs/BAPHOMET-RADIUS-AND-COMPANION.md](docs/BAPHOMET-RADIUS-AND-COMPANION.md).
 
+## Discovery & Orthogonal Origin (v1.7)
+
+BLE-first spatial discoverability profiles per daemon/hovercraft
+(AIRLINK-A…D, service UUID `7d2a0001-…-41524c494e4b`, 8-byte payload
+codec, Android START/STOP beacon controls, opt-in only) plus the
+four-pole orthogonal architecture: LUNA-03/TEL-003 (+) and
+ECLIPSE-04/TEL-004 (−) on axis Y intersecting X at 90°, battery
+polarity models, and ORIGIN-INTERSECTION-01 behind a DENY-by-default
+injunction gate with eight defined encapsulation layers.
+`/api/discovery`, `/api/orthogonal-origin`, `/tele/TEL-003|004`.
+Detail: [docs/DISCOVERY-AND-ORTHOGONAL-ORIGIN.md](docs/DISCOVERY-AND-ORTHOGONAL-ORIGIN.md).
+
 ## Test
 
 ```bash

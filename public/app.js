@@ -337,3 +337,48 @@ async function refreshBaphomet() {
 }
 refreshBaphomet();
 setInterval(refreshBaphomet, 2000);
+
+/* Discovery + orthogonal panels (profile/model data; BLE is opt-in on Android). */
+const DISCOVERY_PROFILES = [
+  { discovery_id: 'AIRLINK-A', daemon_id: 'ZENITH-01', tele_number: 'TEL-001', hovercraft_id: 'HOVERCRAFT-A', radius_ft: 250, elevation_ft: 30 },
+  { discovery_id: 'AIRLINK-B', daemon_id: 'SOLAR-02', tele_number: 'TEL-002', hovercraft_id: 'HOVERCRAFT-B', radius_ft: 225, elevation_ft: 25 },
+  { discovery_id: 'AIRLINK-C', daemon_id: 'LUNA-03', tele_number: 'TEL-003', hovercraft_id: 'HOVERCRAFT-C', radius_ft: 250, elevation_ft: 30 },
+  { discovery_id: 'AIRLINK-D', daemon_id: 'ECLIPSE-04', tele_number: 'TEL-004', hovercraft_id: 'HOVERCRAFT-D', radius_ft: 225, elevation_ft: 25 },
+];
+const POLES = [
+  { daemon_id: 'ZENITH-01', tele_number: 'TEL-001', axis: 'X', bearing_deg: 0, polarity: '+' },
+  { daemon_id: 'SOLAR-02', tele_number: 'TEL-002', axis: 'X', bearing_deg: 180, polarity: '−' },
+  { daemon_id: 'LUNA-03', tele_number: 'TEL-003', axis: 'Y', bearing_deg: 90, polarity: '+' },
+  { daemon_id: 'ECLIPSE-04', tele_number: 'TEL-004', axis: 'Y', bearing_deg: 270, polarity: '−' },
+];
+function renderDiscoveryOrthogonal(discovery, poles, intersectionText) {
+  $('#discovery').innerHTML = discovery.map((d) => `
+    <article class="card"><p class="kicker">${esc(d.discovery_id)} · Bluetooth LE</p>
+    <h2>${esc(d.daemon_id)} · ${esc(d.tele_number)}</h2>
+    <dl><dt>Hovercraft</dt><dd>${esc(d.hovercraft_id)}</dd>
+    <dt>Radius profile</dt><dd>${esc(d.radius_ft)} ft</dd>
+    <dt>Elevation profile</dt><dd>${esc(d.elevation_ft)} ft</dd>
+    ${d.payload_hex ? `<dt>Payload</dt><dd><code>${esc(d.payload_hex)}</code></dd>` : ''}</dl></article>`).join('');
+  $('#orthogonal').innerHTML = poles.map((p) => `
+    <article class="card"><p class="kicker">Axis ${esc(p.axis)} · ${esc(p.bearing_deg)}° · polarity ${esc(p.polarity)}</p>
+    <h2>${esc(p.daemon_id)} · ${esc(p.tele_number)}</h2>
+    ${p.battery ? `<dl><dt>Voltage / current</dt><dd>${esc(p.battery.voltage_v)} V · ${esc(p.battery.current_ma)} mA <span class="muted">model</span></dd>
+    <dt>State of charge</dt><dd>${esc(p.battery.state_of_charge_percent)}% · ${esc(p.battery.stored_energy_wh)} Wh</dd>
+    <dt>Link quality</dt><dd>${esc(p.antenna.link_quality_percent)}% · RSSI ${esc(p.antenna.rssi_dbm)} dBm</dd></dl>` : ''}</article>`).join('');
+  $('#intersection').textContent = intersectionText;
+}
+async function refreshDiscoveryOrthogonal() {
+  if (['localhost', '127.0.0.1'].includes(location.hostname)) {
+    try {
+      const d = await (await fetch('/api/discovery')).json();
+      const o = await (await fetch('/api/orthogonal-origin')).json();
+      renderDiscoveryOrthogonal(d.profiles, o.poles,
+        `${o.intersection.origin_id}: gate ${o.intersection.injunction.gate}, consent authorized: ${o.intersection.injunction.consent_authorized}, origin created: ${o.intersection.injunction.origin_created} · ${o.intersection.encapsulation_layers.length} encapsulation layers defined.`);
+      return;
+    } catch { /* fall through */ }
+  }
+  renderDiscoveryOrthogonal(DISCOVERY_PROFILES, POLES,
+    'ORIGIN-INTERSECTION-01: gate DENY_BY_DEFAULT, consent not authorized, origin not created · 8 encapsulation layers defined.');
+}
+refreshDiscoveryOrthogonal();
+setInterval(refreshDiscoveryOrthogonal, 5000);

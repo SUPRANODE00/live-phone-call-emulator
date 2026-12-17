@@ -9,7 +9,7 @@
 </head>
 <body>
 <header>
-  <p class="kicker">D3M13N 𖤐 CAPSULECRAFT · AIRLINK Tele-Address + Android-Antenna + Antipodal + Baphomet + Companion v1.5</p>
+  <p class="kicker">D3M13N 𖤐 CAPSULECRAFT · AIRLINK Tele-Address + Android-Antenna + Antipodal + Discovery + Orthogonal v1.7</p>
   <h1>Live Phone Call Emulator</h1>
   <p class="sub">Two virtual daemons, independently addressable by Tele-Number, exchanging synthetic signal pulses through a controlled bridge.</p>
   <p class="banner"><strong>SIMULATED ONLY.</strong> All pins and energy pulses are simulated. No actual phone calls, RF transmissions, or physical electrical conduction. Tele-Numbers are internal proposed addresses — not public telephone numbers or carrier-assigned URLs. <code>external_actions_enabled=false</code></p>
@@ -59,6 +59,16 @@
     <div class="grid" id="baphomet"></div>
     <h2>Android Companion Telemetry <span class="muted">device-reported, when paired</span></h2>
     <div id="device-telemetry"><p class="hint">UNAVAILABLE — pair the Android companion locally (AIRLINK_DEVICE_KEY) and send a snapshot; it appears here beside the virtual antenna modules.</p></div>
+  </section>
+
+  <section class="panel" aria-label="Spatial discoverability and orthogonal origin">
+    <h2>Spatial Discoverability <span class="muted">BLE-first · opt-in</span></h2>
+    <p class="hint">Each daemon/hovercraft pair has its own BLE discovery profile (service <code>7d2a0001-7b5a-4f2d-9a6c-41524c494e4b</code>). Actual transmission begins only when you grant Nearby Devices permission in the Android companion and press START for that daemon. Payload excludes GPS, phone numbers, IMEI and stable MACs; radius/elevation are advertised metadata, not guaranteed range.</p>
+    <div class="grid" id="discovery"></div>
+    <h2>Orthogonal Origin <span class="muted">four poles · X ⊥ Y</span></h2>
+    <p class="hint">ZENITH-01 (+) / SOLAR-02 (−) on axis X and LUNA-03 (+) / ECLIPSE-04 (−) on axis Y intersect at 90°. Battery/polarity and micro-frequency metrics are synthetic. ORIGIN-INTERSECTION-01 is gated DENY by default: a new origin there requires a separately identified, consent-authorized compartment.</p>
+    <div class="grid" id="orthogonal"></div>
+    <p class="hint" id="intersection"></p>
   </section>
 
   <section class="panel">

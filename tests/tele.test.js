@@ -282,3 +282,41 @@ test('device telemetry: pairing key, whitelist, identifier rejection', async () 
     await new Promise((r) => server.close(r));
   }
 });
+
+const discovery = require('../lib/discovery');
+const orthogonal = require('../lib/orthogonal');
+
+test('discovery profiles and payload codec round-trip without identifiers', () => {
+  const reg = discovery.registry();
+  assert.equal(reg.service_uuid, '7d2a0001-7b5a-4f2d-9a6c-41524c494e4b');
+  assert.equal(reg.profiles.length, 4);
+  assert.equal(reg.profiles[0].discovery_id, 'AIRLINK-A');
+  assert.equal(reg.profiles[0].radius_ft, 250);
+  const decoded = discovery.decodePayload(discovery.encodePayload(discovery.PROFILES[1]));
+  assert.deepEqual(
+    { d: decoded.daemon_id, t: decoded.tele_number, r: decoded.radius_ft, e: decoded.elevation_ft },
+    { d: 'SOLAR-02', t: 'TEL-002', r: 225, e: 25 });
+  assert.equal(discovery.forAddress('TEL-003').daemon_id, 'LUNA-03');
+});
+
+test('orthogonal origin: four poles, battery model, injunction gate', async () => {
+  const o = orthogonal.orthogonalOrigin(1766000000000);
+  assert.equal(o.intersection_angle_deg, 90);
+  assert.deepEqual(o.poles.map((p) => p.tele_number), ['TEL-001', 'TEL-002', 'TEL-003', 'TEL-004']);
+  assert.deepEqual(o.poles.map((p) => p.polarity), ['+', '-', '+', '-']);
+  for (const p of o.poles) {
+    assert.ok(p.battery.state_of_charge_percent >= 5 && p.battery.state_of_charge_percent <= 100);
+    assert.ok(p.battery.voltage_v >= 3.7 && p.battery.voltage_v <= 4.2);
+  }
+  assert.equal(o.intersection.injunction.gate, 'DENY_BY_DEFAULT');
+  assert.equal(o.intersection.injunction.origin_created, false);
+  assert.equal(o.intersection.encapsulation_layers.length, 8);
+  assert.equal(orthogonal.teleDiagnostic('TEL-004').daemon_id, 'ECLIPSE-04');
+
+  await withServer(async (base) => {
+    assert.equal((await (await fetch(`${base}/api/discovery`)).json()).profiles.length, 4);
+    assert.equal((await (await fetch(`${base}/api/orthogonal-origin`)).json()).poles.length, 4);
+    assert.equal((await (await fetch(`${base}/tele/TEL-003`)).json()).daemon_id, 'LUNA-03');
+    assert.equal((await (await fetch(`${base}/tele/TEL-004`)).json()).daemon_id, 'ECLIPSE-04');
+  });
+});
