@@ -204,6 +204,13 @@ addresses are never committed or published; hashed identity only,
 local recognition via environment variables.
 Detail: [docs/HARDWARE-SPECTRUM.md](docs/HARDWARE-SPECTRUM.md).
 
+## Endpoint-Identifier Map (v2.4)
+
+Human / hardware / wetware nodes with daemons, endpoints, and
+identifier classes attached (`GET /api/endpoint-map`). Raw
+identifier values never committed, published, or stored.
+Detail: [docs/ENDPOINT-MAP.md](docs/ENDPOINT-MAP.md).
+
 ## Test
 
 ```bash

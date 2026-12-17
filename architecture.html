@@ -22,7 +22,7 @@ nav{display:flex;flex-wrap:wrap;gap:6px;margin-top:16px;border-top:1px solid var
 </head>
 <body>
 <header>
-  <h1>AIRLINK v2.3 — Cubicle Origin &amp; Wired Circuitry</h1>
+  <h1>AIRLINK v2.4 — Cubicle Origin &amp; Wired Circuitry</h1>
   <p>Four daemons form the center origin of a square inside a cubicle. Green PCB traces wire every endpoint, with signal pulses travelling the traces. Drag to rotate, scroll to zoom, click any node to inspect. All SIMULATED; external_actions_enabled=false.</p>
 </header>
 <div id="stage"></div>
@@ -49,6 +49,8 @@ const P=[
   ["baph","Baphomet Radius",[6.5,0,0],C.red,"Simulated energy retention/amplification and hovercraft radius-sweep shield per daemon, feet metrics.",["GET /api/baphomet-radius","GET /api/energy","GET /api/hovercraft"],"Symbolic model only; no physical energy or EMF.","TRACE: BPH-06 → CORE-00"],
   ["ring","R01L 4179 ring",[4.6,2.2,4.6],C.red,"SELF-4179 hardware figure, zenith pole. Conversion: analog → micro → digital → protocol → daemon.",["GET /api/hardware-spectrum","AIRLINK-A / TEL-001"],"Bluetooth address hashed only (ends :79); raw MAC never published.","HW: RING-4179 | BLE | HASHED-ID"],
   ["watch","iTOUCH Air 4",[-4.6,2.2,-4.6],C.red,"Watch hardware figure, solar pole. Conversion: analog → micro → digital → protocol → daemon.",["GET /api/hardware-spectrum","AIRLINK-B / TEL-002"],"Bluetooth address hashed only (ends :3D); raw MAC never published.","HW: WATCH-AIR4 | BLE | HASHED-ID"],
+  ["phone","Android phone",[0,6.5,4.6],C.ink,"T-Mobile 5G hardware node: companion telemetry, BLE scan/advertise, antenna model. Identifier classes mapped (phone/IMEI/EID/serial/IP/MAC), values hashed only, never published.",["POST /api/device-telemetry","GET /api/endpoint-map","GET /api/antenna"],"Raw identifiers never committed or stored.","HW: PHONE | 5G/BLE/WIFI | HASHED-ID"],
+  ["wet","Wetware stream",[4.6,-2.2,-4.6],C.red,"Physiological telemetry: heart rate, RMSSD, stress proxy. Consent-gated, purge on withdrawal, demo stream labelled.",["GET /api/baphomet-radius","GET /api/energy"],"No telemetry without consent.","WET: SELF-4179 | CONSENT-GATED"],
   ["log","Signal ledger",[0,-6.5,-6.5],C.ink,"Timestamped UTC event ledger for pulses, compartments, transmissions, and observations.",["GET /api/ledger"],"In-memory on the relay; daemon ledgers are JSONL files.","TRACE: LOG-07 → WS-BRIDGE"]
 ];
 
@@ -59,7 +61,7 @@ const L=[
   ["relay","zen"],["relay","sol"],["relay","luna"],["relay","ecl"],
   ["web","relay"],["web","heart"],["droid","relay"],["droid","zen"],
   ["heart","recv"],["heart","broker"],["heart","anti"],["heart","baph"],["heart","log"],
-  ["broker","recv"],["broker","anti"],["broker","baph"],["anti","sol"],["recv","ecl"],["log","relay"],["ring","zen"],["ring","recv"],["ring","droid"],["watch","sol"],["watch","recv"],["watch","droid"],["ring","heart"],["watch","heart"]
+  ["broker","recv"],["broker","anti"],["broker","baph"],["anti","sol"],["recv","ecl"],["log","relay"],["ring","zen"],["ring","recv"],["ring","droid"],["watch","sol"],["watch","recv"],["watch","droid"],["ring","heart"],["watch","heart"],["phone","droid"],["phone","relay"],["phone","watch"],["phone","ring"],["wet","ring"],["wet","zen"],["wet","heart"],["wet","baph"]
 ];
 
 const info=document.getElementById("info"),nav=document.getElementById("nav"),stage=document.getElementById("stage");

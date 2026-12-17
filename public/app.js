@@ -535,3 +535,22 @@ async function refreshHardware() {
     <dt>Conversion</dt><dd>analog → micro → digital → protocol → daemon</dd></dl></article>`).join('');
 }
 refreshHardware();
+
+/* Endpoint-identifier map panel (classes + hashed identity only). */
+async function refreshEndpointMap() {
+  let nodes = [
+    { node: 'HUMAN-SELF-4179', kind: 'human', label: 'Erik Ivan Rivera / SELF-4179', daemon: 'ZENITH-01', tele_number: 'TEL-001', endpoints: ['/tele/TEL-001'], identifiers: [{ class: 'wetware_telemetry' }] },
+    { node: 'HW-PHONE', kind: 'hardware', label: 'Android phone (T-Mobile 5G)', daemon: 'SOLAR-02', tele_number: 'TEL-002', endpoints: ['POST /api/device-telemetry'], identifiers: [{ class: 'imei' }, { class: 'eid' }, { class: 'phone_number' }, { class: 'bluetooth_mac' }, { class: 'wifi_mac' }] },
+    { node: 'WETWARE-STREAM', kind: 'wetware', label: 'Physiological telemetry stream', daemon: 'ZENITH-01', tele_number: 'TEL-001', endpoints: ['GET /api/energy'], identifiers: [{ class: 'heart_rate_bpm' }, { class: 'rmssd_ms' }] },
+  ];
+  if (['localhost', '127.0.0.1'].includes(location.hostname)) {
+    try { nodes = (await (await fetch('/api/endpoint-map')).json()).nodes; } catch { /* local list stands */ }
+  }
+  $('#endpoint-map').innerHTML = nodes.map((n) => `
+    <article class="card"><p class="kicker">${esc(n.kind)} · ${esc(n.daemon)} · ${esc(n.tele_number)}</p>
+    <h2>${esc(n.label)}</h2>
+    <dl><dt>Node</dt><dd>${esc(n.node)}</dd>
+    <dt>Endpoints</dt><dd>${n.endpoints.map(esc).join('<br>')}</dd>
+    <dt>Identifier classes</dt><dd>${n.identifiers.map((i) => esc(i.class) + (i.locally_recognized ? ' (recognized locally)' : '')).join(', ')}</dd></dl></article>`).join('');
+}
+refreshEndpointMap();

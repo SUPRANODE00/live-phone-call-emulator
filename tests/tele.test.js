@@ -444,3 +444,21 @@ test('hardware spectrum: hashed figures, conversion chain, no raw MAC stored', a
     assert.equal(live.figures[1].device_name, 'iTOUCH Air 4');
   });
 });
+
+const { endpointMap } = require('../lib/endpoint-map');
+
+test('endpoint map: human/hardware/wetware nodes, hashed identifiers only', async () => {
+  const snap = endpointMap({ AIRLINK_HW_PHONE_IMEI: '000000000000000' });
+  assert.deepEqual(snap.spectrum, ['human', 'hardware', 'wetware']);
+  assert.equal(snap.nodes.length, 5);
+  const phone = snap.nodes.find((n) => n.node === 'HW-PHONE');
+  assert.ok(phone.identifiers.some((i) => i.class === 'imei' && i.locally_recognized));
+  assert.ok(!JSON.stringify(snap).includes('000000000000000'));
+  for (const node of snap.nodes) {
+    assert.ok(node.daemon && node.tele_number && node.endpoints.length);
+  }
+  await withServer(async (base) => {
+    const live = await (await fetch(`${base}/api/endpoint-map`)).json();
+    assert.equal(live.nodes.length, 5);
+  });
+});

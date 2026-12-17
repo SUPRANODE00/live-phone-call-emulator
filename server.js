@@ -30,6 +30,7 @@ const { createIntersectionEngine } = require('./lib/intersection-engine');
 const { createPipeline } = require('./lib/multimodal-pipeline');
 const { createReceiver } = require('./lib/discovery-receiver');
 const hardwareSpectrum = require('./lib/hardware-spectrum');
+const { endpointMap } = require('./lib/endpoint-map');
 
 const PUBLIC_DIR = path.join(__dirname, 'public');
 const MIME = {
@@ -85,7 +86,7 @@ function createRelayServer({ deviceKey = process.env.AIRLINK_DEVICE_KEY || null 
       return sendJson(res, 200, {
         status: 'ok',
         service: 'live-phone-call-emulator',
-        version: '2.3.0',
+        version: '2.4.0',
         antenna_module: 'AIRLINK Android-Antenna v1.2 (SIMULATED, no physical antenna access)',
         state: 'SIMULATED',
         external_actions_enabled: false,
@@ -156,6 +157,9 @@ function createRelayServer({ deviceKey = process.env.AIRLINK_DEVICE_KEY || null 
         if (!found) return sendJson(res, 404, { error: 'unknown_tele_address' });
         return sendJson(res, 200, pick(found));
       }
+    }
+    if (pathname === '/api/endpoint-map' && req.method === 'GET') {
+      return sendJson(res, 200, endpointMap());
     }
     if (pathname === '/api/hardware-spectrum' && req.method === 'GET') {
       return sendJson(res, 200, hardwareSpectrum.spectrum());
@@ -376,7 +380,7 @@ if (require.main === module) {
   const host = process.env.HOST || '127.0.0.1';
   const { server } = createRelayServer();
   server.listen(port, host, () => {
-    console.log(`live-phone-call-emulator v2.3 SIMULATED relay on http://${host}:${port}`);
+    console.log(`live-phone-call-emulator v2.4 SIMULATED relay on http://${host}:${port}`);
     console.log('ZENITH-01 TEL-001 tele://zenith-01 | SOLAR-02 TEL-002 tele://solar-02');
     console.log('Diagnostics: /health  /api/tele-addresses  /tele/TEL-001  /tele/TEL-002  /api/antenna  /api/antipodal');
   });
