@@ -220,6 +220,14 @@ tables, hashed identity only), PHP API mirror under
 and verify script. Deployment is Erik's IONOS/Termux step.
 Detail: [ionos/README-DEPLOY.md](ionos/README-DEPLOY.md).
 
+## Connectivity Registry (v2.7)
+
+`GET /api/connectivity` — every link true where verified real,
+false held with reasons where flipping would be a false claim or
+remove Erik's consent/privacy/simulated boundaries. IONOS
+database connection is website/presence-only per IONOS.
+Detail: [docs/CONNECTIVITY.md](docs/CONNECTIVITY.md).
+
 ## Test
 
 ```bash

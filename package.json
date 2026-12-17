@@ -19,5 +19,5 @@
     "daemon:solar": "node daemons/solar-02.js",
     "start:all": "node scripts/start-all.js"
   },
-  "version": "2.6.0"
+  "version": "2.7.0"
 }

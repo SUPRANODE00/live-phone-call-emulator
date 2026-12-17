@@ -506,3 +506,18 @@ test('ionos scheme: file tree, schema tables, no raw identifiers, config gitigno
   assert.match(gitignore, /ionos\/public_html\/airlink\/config\.php/);
   assert.ok(!fs.existsSync(path.join(root, 'public_html/airlink/config.php')));
 });
+
+const { connectivity } = require('../lib/connectivity');
+
+test('connectivity registry: true where real, safety false held with reasons', async () => {
+  const snap = connectivity();
+  assert.ok(snap.summary.true >= 11);
+  const held = snap.links.filter((l) => !l.enabled);
+  assert.ok(held.every((l) => l.reason));
+  assert.equal(snap.links.find((l) => l.link === 'external_actions_enabled').enabled, false);
+  assert.equal(snap.links.find((l) => l.link === 'github_pages').enabled, true);
+  await withServer(async (base) => {
+    const live = await (await fetch(`${base}/api/connectivity`)).json();
+    assert.equal(live.module, 'Connectivity Registry');
+  });
+});
