@@ -22,11 +22,11 @@ nav{display:flex;flex-wrap:wrap;gap:6px;margin-top:16px;border-top:1px solid var
 </head>
 <body>
 <header>
-  <h1>AIRLINK v2.1 — Cubicle Origin &amp; Wired Circuitry</h1>
-  <p>Four daemons form the center origin of a square inside a cubicle. Green PCB traces wire every endpoint. Drag to rotate, scroll to zoom, click any node to inspect. All SIMULATED; external_actions_enabled=false.</p>
+  <h1>AIRLINK v2.2 — Cubicle Origin &amp; Wired Circuitry</h1>
+  <p>Four daemons form the center origin of a square inside a cubicle. Green PCB traces wire every endpoint, with signal pulses travelling the traces. Drag to rotate, scroll to zoom, click any node to inspect. All SIMULATED; external_actions_enabled=false.</p>
 </header>
 <div id="stage"></div>
-<aside><div id="info" aria-live="polite"></div><nav id="nav"></nav></aside>
+<aside><div id="info" aria-live="polite"></div><nav id="nav"></nav><nav><button id="pulse-toggle" aria-pressed="true">Signal pulses: on</button></nav></aside>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
 const C={red:0xff5d6c,cyan:0x62dbe8,gold:0xe8b75a,ink:0xefe9dd,pcb:0x39ff9c,cubicle:0x4a3a60};
@@ -128,10 +128,37 @@ try{
     s.scale.set(3.9,.6,1);s.position.set(pos[0],pos[1]+(id==="heart"?-1.35:1.05),pos[2]);world.add(s);
   });
 
-  L.forEach(([a,b])=>{
+  const pulses=[];
+  L.forEach(([a,b],i)=>{
     const isCore=/zen|sol|luna|ecl|heart/.test(a)&&/zen|sol|luna|ecl|heart/.test(b);
     world.add(addCircuitTrace(meshes[a].position,meshes[b].position,isCore?C.cyan:C.pcb,isCore?0.95:0.55));
+    const A=meshes[a].position,B=meshes[b].position;
+    const path=[A.clone(),new THREE.Vector3(B.x,A.y,A.z),new THREE.Vector3(B.x,A.y,B.z),B.clone()];
+    const lengths=[0];let total=0;
+    for(let k=1;k<path.length;k++){total+=path[k].distanceTo(path[k-1]);lengths.push(total)}
+    const dot=new THREE.Mesh(new THREE.SphereGeometry(isCore?.14:.11,10,8),
+      new THREE.MeshBasicMaterial({color:isCore?C.cyan:C.pcb}));
+    world.add(dot);
+    pulses.push({dot,path,lengths,total,offset:(i*0.37)%1,speed:isCore?.14:.09});
   });
+  let pulsesOn=!window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const pulseBtn=document.getElementById('pulse-toggle');
+  const setPulses=v=>{pulsesOn=v;pulses.forEach(p=>p.dot.visible=v);
+    pulseBtn.textContent='Signal pulses: '+(v?'on':'off');
+    pulseBtn.setAttribute('aria-pressed',String(v))};
+  pulseBtn.onclick=()=>setPulses(!pulsesOn);
+  setPulses(pulsesOn);
+  const pulseAt=(p,t)=>{
+    let d=((t*p.speed+p.offset)%1)*p.total;
+    let k=1;while(k<p.lengths.length-1&&p.lengths[k]<d)k++;
+    const seg=p.lengths[k]-p.lengths[k-1]||1;
+    p.dot.position.lerpVectors(p.path[k-1],p.path[k],(d-p.lengths[k-1])/seg);
+  };
+  const animate=ts=>{
+    if(pulsesOn){pulses.forEach(p=>pulseAt(p,ts/1000));draw()}
+    requestAnimationFrame(animate);
+  };
+  requestAnimationFrame(animate);
 
   let yaw=.72,pitch=.42,dist=26,moved=0;const pts=new Map(),ray=new THREE.Raycaster();
   const draw=()=>{cam.position.set(dist*Math.cos(pitch)*Math.sin(yaw),dist*Math.sin(pitch),dist*Math.cos(pitch)*Math.cos(yaw));cam.lookAt(0,0,0);ren.render(scene,cam)};

@@ -187,12 +187,12 @@ Android `BleScanner` (opt-in), authenticated observation reporting,
 labelled simulated scan.
 Detail: [docs/DISCOVERY-RECEIVER.md](docs/DISCOVERY-RECEIVER.md).
 
-## 3D Architecture Map (v2.1)
+## 3D Architecture Map (v2.2)
 
 [architecture.html](architecture.html) — cubicle-origin 3D map:
 four daemons at the corners of the center-origin square inside a
 13³ cubicle wireframe, Manhattan PCB traces and solder pads wiring
-every real endpoint, pin/bus inspector. Endpoints verified against
+every real endpoint, pin/bus inspector, animated signal pulses along the traces (toggleable, respects prefers-reduced-motion). Endpoints verified against
 `server.js`.
 
 ## Test
