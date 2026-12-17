@@ -52,6 +52,23 @@ either way. Each pulse returns a timestamped ack: `delivered`, or
 `queued_destination_offline` if that daemon has no tab connected yet
 (it is delivered when the daemon registers).
 
+## Android-Antenna Module (AIRLINK v1.2, simulated)
+
+ANTENNA-A models ZENITH-01 and ANTENNA-B models SOLAR-02: MAIN /
+DIVERSITY chain selection, LTE / 5G NR, Wi-Fi 2.4 / 5 / 6 GHz,
+Bluetooth and GNSS radio families, synthetic RSSI / RSRP / SNR,
+derived link quality, simulated orientation, and timestamped virtual
+band scans. It runs on the webpage (live-updating panel) and via
+`GET /api/antenna`, `GET /api/antenna/TEL-001`,
+`GET /api/antenna/TEL-002`, and `GET /api/antenna/TEL-001/scan`.
+
+This generates **synthetic** antenna telemetry only. It does not read
+the physical Android antenna, modem, or cellular signal, and transmits
+no radio signals. A real-device integration would require a separate
+Android companion application using supported Android APIs and
+user-granted permissions — that is the next logical stage.
+Detail: [docs/ANDROID-ANTENNA.md](docs/ANDROID-ANTENNA.md).
+
 Diagnostics while the relay runs:
 
 ```bash
@@ -59,6 +76,7 @@ curl http://127.0.0.1:3000/health
 curl http://127.0.0.1:3000/api/tele-addresses
 curl http://127.0.0.1:3000/tele/TEL-001
 curl http://127.0.0.1:3000/tele/TEL-002
+curl http://127.0.0.1:3000/api/antenna
 ```
 
 ## Layout
@@ -69,13 +87,15 @@ live-phone-call-emulator/
 ├── package.json
 ├── server.js           # Node.js WebSocket relay + diagnostics
 ├── lib/
-│   └── tele-registry.js
+│   ├── tele-registry.js
+│   └── antenna.js      # Android-Antenna model (simulated)
 ├── public/
 │   ├── index.html      # served by the local relay
 │   ├── app.js
 │   └── style.css
 ├── docs/
-│   └── TELE-ADDRESS-REGISTRY.md
+│   ├── TELE-ADDRESS-REGISTRY.md
+│   └── ANDROID-ANTENNA.md
 └── tests/
     └── tele.test.js
 ```
@@ -88,7 +108,7 @@ npm test
 
 ## Next milestone
 
-**v1.2 — TELE-ROUTING / Independent Dual Daemon Processes:** separate
+**v1.3 — Independent Dual Daemon Processes + Android companion:** separate
 ZENITH-01 and SOLAR-02 processes, each with its own virtual OS,
 circuit-board topology, pin registry, signal queue, and timestamp
 ledger, listening on its reserved local endpoint. The WebSocket server

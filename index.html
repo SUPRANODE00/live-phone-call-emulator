@@ -9,7 +9,7 @@
 </head>
 <body>
 <header>
-  <p class="kicker">D3M13N 𖤐 CAPSULECRAFT · AIRLINK Tele-Address v1.1</p>
+  <p class="kicker">D3M13N 𖤐 CAPSULECRAFT · AIRLINK Tele-Address + Android-Antenna v1.2</p>
   <h1>Live Phone Call Emulator</h1>
   <p class="sub">Two virtual daemons, independently addressable by Tele-Number, exchanging synthetic signal pulses through a controlled bridge.</p>
   <p class="banner"><strong>SIMULATED ONLY.</strong> All pins and energy pulses are simulated. No actual phone calls, RF transmissions, or physical electrical conduction. Tele-Numbers are internal proposed addresses — not public telephone numbers or carrier-assigned URLs. <code>external_actions_enabled=false</code></p>
@@ -33,6 +33,13 @@
     </div>
     <p class="hint">Accepts <code>TEL-001</code>, <code>TEL-002</code>, <code>tele://zenith-01</code>, or <code>tele://solar-02</code>. Every pulse gets a timestamped delivery acknowledgment.</p>
   </section>
+  <section class="panel" aria-label="Android-Antenna module">
+    <h2>Android-Antenna Module <span class="muted">AIRLINK v1.2 · SIMULATED telemetry</span></h2>
+    <p class="hint">Synthetic hardware/telemetry layer only — this does <strong>not</strong> access the phone's actual antenna, modem, or cellular signal, and transmits no radio signals. Real-device integration would need a separate Android companion app with supported APIs and your permission.</p>
+    <div class="grid" id="antennas"></div>
+    <div class="row"><button id="scan">Run virtual scan</button><span class="hint" id="antenna-source"></span></div>
+  </section>
+
   <section class="panel">
     <h2>Signal ledger <span class="muted">(UTC, this tab)</span></h2>
     <ol id="ledger" reversed></ol>

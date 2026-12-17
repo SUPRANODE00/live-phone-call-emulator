@@ -133,3 +133,71 @@ $('#reverse').addEventListener('click', () => {
 renderCards();
 if (['localhost', '127.0.0.1'].includes(location.hostname)) connectWebSocket();
 else connectSimulatedBridge();
+
+/* AIRLINK v1.2 Android-Antenna (SIMULATED). Mirrors lib/antenna.js;
+   on localhost the values come from GET /api/antenna instead. */
+const RADIO_FAMILIES = ['LTE', '5G NR', 'Wi-Fi 2.4 GHz', 'Wi-Fi 5 GHz', 'Wi-Fi 6 GHz', 'Bluetooth', 'GNSS'];
+function syntheticAntenna(daemon, nowMs) {
+  const isA = daemon.tele_number === 'TEL-001';
+  const phase = isA ? 0 : 2.1;
+  const t = nowMs / 1000;
+  const wave = Math.sin(t / 17 + phase) * 0.6 + Math.sin(t / 5.3 + phase * 2) * 0.4;
+  const r1 = (v) => Math.round(v * 10) / 10;
+  const rssi = r1(-70 + wave * 14);
+  const snr = r1(Math.min(25, Math.max(0, 12 + wave * 9)));
+  return {
+    antenna_id: isA ? 'ANTENNA-A' : 'ANTENNA-B',
+    daemon_id: daemon.daemon_id, tele_number: daemon.tele_number,
+    selected_chain: wave >= -0.25 ? 'MAIN' : 'DIVERSITY',
+    metrics: {
+      rssi_dbm: rssi, rsrp_dbm: r1(-95 + wave * 13), snr_db: snr,
+      link_quality_percent: Math.round(Math.min(100, Math.max(0, ((rssi + 90) / 40) * 70 + (snr / 25) * 30))),
+    },
+    orientation: {
+      azimuth_deg: Math.round(((t / 9 + phase * 40) % 360 + 360) % 360),
+      tilt_deg: r1(Math.sin(t / 11 + phase) * 35),
+    },
+    radio_families: RADIO_FAMILIES,
+  };
+}
+function renderAntennas(antennas, source) {
+  $('#antennas').innerHTML = antennas.map((a) => `
+    <article class="card">
+      <p class="kicker">${esc(a.antenna_id)} · ${esc(a.daemon_id)} · ${esc(a.tele_number)}</p>
+      <p class="tele">${esc(a.metrics.link_quality_percent)}% <span class="muted">link quality</span></p>
+      <dl>
+        <dt>Chain</dt><dd>${esc(a.selected_chain)} <span class="muted">(MAIN / DIVERSITY)</span></dd>
+        <dt>RSSI</dt><dd>${esc(a.metrics.rssi_dbm)} dBm <span class="muted">synthetic</span></dd>
+        <dt>RSRP</dt><dd>${esc(a.metrics.rsrp_dbm)} dBm <span class="muted">synthetic</span></dd>
+        <dt>SNR</dt><dd>${esc(a.metrics.snr_db)} dB <span class="muted">synthetic</span></dd>
+        <dt>Orientation</dt><dd>azimuth ${esc(a.orientation.azimuth_deg)}° · tilt ${esc(a.orientation.tilt_deg)}° <span class="muted">simulated</span></dd>
+        <dt>Radio families</dt><dd>${esc((a.radio_families || RADIO_FAMILIES).join(' · '))}</dd>
+      </dl>
+    </article>`).join('');
+  $('#antenna-source').textContent = source;
+}
+async function refreshAntennas() {
+  if (['localhost', '127.0.0.1'].includes(location.hostname)) {
+    try {
+      const r = await fetch('/api/antenna');
+      if (r.ok) { const d = await r.json(); renderAntennas(d.antennas, `live from GET /api/antenna · ${d.timestamp_utc} · SIMULATED`); return; }
+    } catch { /* fall through to in-browser simulation */ }
+  }
+  renderAntennas(DAEMONS.map((d) => syntheticAntenna(d, Date.now())), `in-browser SIMULATED telemetry · ${nowUtc()}`);
+}
+$('#scan').addEventListener('click', async () => {
+  if (['localhost', '127.0.0.1'].includes(location.hostname)) {
+    try {
+      const r = await fetch(`/api/antenna/${identity.tele_number}/scan`);
+      if (r.ok) {
+        const s = await r.json();
+        log('virtual scan', `${s.antenna_id} ${s.tele_number} · ${s.results.map((x) => `${x.family} ${x.synthetic_rssi_dbm} dBm`).join(' · ')} · SIMULATED`);
+        return;
+      }
+    } catch { /* fall through */ }
+  }
+  const a = syntheticAntenna(identity, Date.now());
+  log('virtual scan', `${a.antenna_id} ${a.tele_number} · ${RADIO_FAMILIES.map((f, i) => `${f} ${Math.round((a.metrics.rssi_dbm - i * 3) * 10) / 10} dBm`).join(' · ')} · SIMULATED`);
+});
+refreshAntennas();
+setInterval(refreshAntennas, 2000);

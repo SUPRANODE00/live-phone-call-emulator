@@ -95,3 +95,44 @@ test('pulse routes by Tele-Number with timestamped ack; offline pulses queue', a
     a.close(); b.close();
   });
 });
+
+const { antennaRegistry, antennaForAddress, virtualScan } = require('../lib/antenna');
+
+test('antenna registry is synthetic, bounded, and assigned per daemon', () => {
+  const reg = antennaRegistry(1766000000000);
+  assert.equal(reg.state, 'SIMULATED');
+  assert.equal(reg.physical_antenna_access, false);
+  assert.equal(reg.rf_transmission, false);
+  assert.deepEqual(reg.antennas.map((a) => a.antenna_id), ['ANTENNA-A', 'ANTENNA-B']);
+  assert.deepEqual(reg.antennas.map((a) => a.tele_number), ['TEL-001', 'TEL-002']);
+  for (const a of reg.antennas) {
+    assert.ok(a.metrics.rssi_dbm >= -90 && a.metrics.rssi_dbm <= -50);
+    assert.ok(a.metrics.rsrp_dbm >= -115 && a.metrics.rsrp_dbm <= -75);
+    assert.ok(a.metrics.snr_db >= 0 && a.metrics.snr_db <= 25);
+    assert.ok(a.metrics.link_quality_percent >= 0 && a.metrics.link_quality_percent <= 100);
+    assert.ok(['MAIN', 'DIVERSITY'].includes(a.selected_chain));
+  }
+  const families = reg.radio_families.map((r) => r.family);
+  for (const f of ['LTE', '5G NR', 'Wi-Fi 2.4 GHz', 'Wi-Fi 5 GHz', 'Wi-Fi 6 GHz', 'Bluetooth', 'GNSS']) {
+    assert.ok(families.includes(f), f);
+  }
+  // Deterministic: same timestamp, same telemetry.
+  assert.deepEqual(antennaForAddress('TEL-001', 1766000000000), antennaForAddress('tele://zenith-01', 1766000000000));
+  assert.equal(antennaForAddress('TEL-999'), null);
+  const scan = virtualScan('TEL-002', 1766000000000);
+  assert.equal(scan.antenna_id, 'ANTENNA-B');
+  assert.equal(scan.results.length, families.length);
+});
+
+test('GET /api/antenna serves registry, per-daemon telemetry, and scan', async () => {
+  await withServer(async (base) => {
+    const reg = await (await fetch(`${base}/api/antenna`)).json();
+    assert.equal(reg.module, 'AIRLINK Android-Antenna Module');
+    assert.equal(reg.antennas.length, 2);
+    const a = await (await fetch(`${base}/api/antenna/TEL-001`)).json();
+    assert.equal(a.antenna_id, 'ANTENNA-A');
+    const scan = await (await fetch(`${base}/api/antenna/TEL-002/scan`)).json();
+    assert.equal(scan.kind, 'virtual_scan');
+    assert.equal((await fetch(`${base}/api/antenna/TEL-999`)).status, 404);
+  });
+});

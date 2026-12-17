@@ -3,7 +3,7 @@
   "dependencies": {
     "ws": "^8.18.0"
   },
-  "description": "D3M13N CAPSULECRAFT simulated dual-daemon phone-call emulator with Tele-Address registry and WebSocket relay. No real calls or RF.",
+  "description": "D3M13N CAPSULECRAFT simulated dual-daemon phone-call emulator with Tele-Address registry, Android-Antenna telemetry model, and WebSocket relay. No real calls or RF.",
   "engines": {
     "node": ">=18"
   },
@@ -15,5 +15,5 @@
     "start": "node server.js",
     "test": "node --test"
   },
-  "version": "1.1.0"
+  "version": "1.2.0"
 }

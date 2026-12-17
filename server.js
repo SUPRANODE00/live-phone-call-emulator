@@ -1,7 +1,7 @@
 'use strict';
 
 /**
- * live-phone-call-emulator v1.1 — AIRLINK Tele-Address
+ * live-phone-call-emulator v1.2 — AIRLINK Tele-Address + Android-Antenna (simulated)
  * D3M13N CAPSULECRAFT — Erik Ivan Rivera
  *
  * One Node.js WebSocket relay shared by two virtual daemon identities:
@@ -20,6 +20,7 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 const { WebSocketServer } = require('ws');
 const { DAEMONS, resolveTeleAddress } = require('./lib/tele-registry');
+const { antennaRegistry, antennaForAddress, virtualScan } = require('./lib/antenna');
 
 const PUBLIC_DIR = path.join(__dirname, 'public');
 const MIME = {
@@ -71,7 +72,8 @@ function createRelayServer() {
       return sendJson(res, 200, {
         status: 'ok',
         service: 'live-phone-call-emulator',
-        version: '1.1.0',
+        version: '1.2.0',
+        antenna_module: 'AIRLINK Android-Antenna v1.2 (SIMULATED, no physical antenna access)',
         state: 'SIMULATED',
         external_actions_enabled: false,
         timestamp_utc: nowUtc(),
@@ -90,6 +92,22 @@ function createRelayServer() {
         timestamp_utc: nowUtc(),
         daemons: presence(),
       });
+    }
+    if (pathname === '/api/antenna') {
+      return sendJson(res, 200, antennaRegistry());
+    }
+    if (pathname.startsWith('/api/antenna/')) {
+      const rest = pathname.slice('/api/antenna/'.length);
+      const [address, action] = rest.split('/');
+      if (action === 'scan') {
+        const scan = virtualScan(address);
+        if (!scan) return sendJson(res, 404, { error: 'unknown_tele_address', address });
+        record({ event_id: crypto.randomUUID(), kind: 'virtual_scan', from: scan.tele_number, to: null, antenna_id: scan.antenna_id, timestamp_utc: scan.timestamp_utc, state: 'SIMULATED' });
+        return sendJson(res, 200, scan);
+      }
+      const telemetry = antennaForAddress(address);
+      if (!telemetry) return sendJson(res, 404, { error: 'unknown_tele_address', address, known: DAEMONS.map((d) => d.tele_number) });
+      return sendJson(res, 200, telemetry);
     }
     if (pathname === '/api/ledger') {
       return sendJson(res, 200, { state: 'SIMULATED', timestamp_utc: nowUtc(), events: ledger.slice(-100) });
@@ -222,9 +240,9 @@ if (require.main === module) {
   const host = process.env.HOST || '127.0.0.1';
   const { server } = createRelayServer();
   server.listen(port, host, () => {
-    console.log(`live-phone-call-emulator v1.1 SIMULATED relay on http://${host}:${port}`);
+    console.log(`live-phone-call-emulator v1.2 SIMULATED relay on http://${host}:${port}`);
     console.log('ZENITH-01 TEL-001 tele://zenith-01 | SOLAR-02 TEL-002 tele://solar-02');
-    console.log('Diagnostics: /health  /api/tele-addresses  /tele/TEL-001  /tele/TEL-002');
+    console.log('Diagnostics: /health  /api/tele-addresses  /tele/TEL-001  /tele/TEL-002  /api/antenna');
   });
 }
 
