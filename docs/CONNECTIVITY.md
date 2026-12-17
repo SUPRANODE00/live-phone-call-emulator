@@ -59,3 +59,21 @@ simulated-vs-live honesty in Erik's own designs.
 Legacy note: the old MySQL extension (`mysql_connect`) works only
 up to PHP 5.6 and was removed in PHP 7.0 — MySQLi or PDO is
 required. This project uses PDO; do not use `mysql_*` functions.
+
+PDO form (the shipped API's method), same placeholder:
+
+```php
+<?php
+  $host_name = '<db host from IONOS panel>';
+  $database  = '<database name>';
+  $user_name = '<database user>';
+  $password  = '<Enter your password here.>';
+  $dbh = null;
+  try {
+    $dbh = new PDO("mysql:host=$host_name; dbname=$database;", $user_name, $password);
+  } catch (PDOException $e) {
+    echo "Error!:" . $e->getMessage() . "<br/>";
+    die();
+  }
+?>
+```

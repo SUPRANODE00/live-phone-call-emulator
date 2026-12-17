@@ -7,7 +7,7 @@ return [
     'db_host' => 'REPLACE_WITH_IONOS_DB_HOST',
     'db_name' => 'REPLACE_WITH_IONOS_DB_NAME',
     'db_user' => 'REPLACE_WITH_IONOS_DB_USER',
-    'db_pass' => 'REPLACE_WITH_IONOS_DB_PASSWORD',
+    'db_pass' => '<Enter your password here.>',
     // Shared secret for write endpoints; invent a long random value
     // on the server. Send as X-Airlink-Token header.
     'api_token' => 'REPLACE_WITH_LONG_RANDOM_TOKEN',
