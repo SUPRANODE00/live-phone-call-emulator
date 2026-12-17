@@ -34,3 +34,19 @@ each request (the loop): every file with byte size and SHA-256,
 directory roll-up hashes, file count, total bytes, and a root
 hash that changes if any file changes. `node_modules`, `data`,
 `.git`, and caches are skipped. Read-only.
+
+## Domain mapping (Erik's IONOS panel step)
+
+Proposed public forms on Erik's domain:
+
+- Subdomain: `airlink.houstonsataniccouncil.com` -> webspace
+  folder `airlink/` (document root), so the API answers at
+  `https://airlink.houstonsataniccouncil.com/api/?route=health`
+- Mailbox: `node-daemon@houstonsataniccouncil.com`
+- Node mail forms mirror the @ scheme, e.g.
+  `hw-phone.solar-02@houstonsataniccouncil.com` (alias/forwarder)
+
+Creation is in Erik's IONOS panel (Domains -> Subdomains;
+Email -> Create email address). Muse has no IONOS access, so
+these are not created until Erik creates them; no DNS changed
+by this repository.
