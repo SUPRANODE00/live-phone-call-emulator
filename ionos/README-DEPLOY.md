@@ -57,3 +57,13 @@ never stored in SQL or files — identifier classes + hashed
 identity only; the API rejects identifier fields in requests.
 All SIMULATED; `external_actions_enabled=false`. Write route
 requires the server-side token.
+
+## API token recall
+
+The `api_token` placeholder in `config.example.php`
+(`REPLACE_WITH_LONG_RANDOM_TOKEN`) is replaced only in the
+server-side `config.php`. The real token value is never committed
+to this repository, written in notes, or shared in chat. Recall it
+from your password manager; if a token value is ever pasted into
+chat or a public place, treat it as exposed and rotate it in
+`config.php` on the server immediately.
