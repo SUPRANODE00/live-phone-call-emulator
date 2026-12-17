@@ -320,3 +320,38 @@ test('orthogonal origin: four poles, battery model, injunction gate', async () =
     assert.equal((await (await fetch(`${base}/tele/TEL-004`)).json()).daemon_id, 'ECLIPSE-04');
   });
 });
+
+const { createIntersectionEngine, translate, provenanceEnvelope } = require('../lib/intersection-engine');
+
+test('intersection engine: consent gate, revoke, translators, provenance', async () => {
+  const engine = createIntersectionEngine();
+  assert.throws(() => engine.createCompartment({ name: 'x', purpose: 'y' }), /consent_required/);
+  const cmp = engine.createCompartment({ name: 'telemetry-lab', purpose: 'validation', data_schema: { fields: ['rssi'] }, consent: true });
+  assert.equal(cmp.data_collection_enabled, false);
+  assert.equal(cmp.provenance.signing, 'UNCONFIGURED');
+  assert.equal(cmp.provenance.encryption, 'UNCONFIGURED');
+  assert.equal(engine.revokeCompartment(cmp.id).status, 'revoked');
+  assert.equal(engine.revokeCompartment('CMP-NOPE'), null);
+  assert.equal(translate('csv', [{ a: 1, b: 'x,y' }]).output, 'a,b\n"1","x,y"');
+  assert.equal(translate('xml', {}).status, 'profile_only');
+  const env = provenanceEnvelope({ a: 1 });
+  assert.equal(env.content_hash_sha256.length, 64);
+
+  await withServer(async (base) => {
+    const snap = await (await fetch(`${base}/api/intersection-engine`)).json();
+    assert.equal(snap.translators.adapters.length, 5);
+    assert.equal(snap.translators.languages.length, 10);
+    const denied = await fetch(`${base}/api/intersection-engine/compartments`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: 'no-consent', purpose: 'test' }),
+    });
+    assert.equal(denied.status, 403);
+    const created = await (await fetch(`${base}/api/intersection-engine/compartments`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: 'lab', purpose: 'validation', consent: true }),
+    })).json();
+    assert.ok(created.id.startsWith('CMP-'));
+    const revoked = await (await fetch(`${base}/api/intersection-engine/compartments/${created.id}`, { method: 'DELETE' })).json();
+    assert.equal(revoked.status, 'revoked');
+  });
+});

@@ -26,6 +26,7 @@ const energyHovercraft = require('./lib/energy-hovercraft');
 const { keyMatches, createDeviceTelemetryStore } = require('./lib/device-telemetry');
 const discovery = require('./lib/discovery');
 const orthogonal = require('./lib/orthogonal');
+const { createIntersectionEngine } = require('./lib/intersection-engine');
 
 const PUBLIC_DIR = path.join(__dirname, 'public');
 const MIME = {
@@ -43,6 +44,7 @@ const nowUtc = () => new Date().toISOString();
 
 function createRelayServer({ deviceKey = process.env.AIRLINK_DEVICE_KEY || null } = {}) {
   const deviceTelemetry = createDeviceTelemetryStore();
+  const intersectionEngine = createIntersectionEngine();
   const startedAt = Date.now();
   const ledger = [];
   const clients = new Map(); // session_id -> { ws, tele_number, daemon_id, connected_at }
@@ -78,7 +80,7 @@ function createRelayServer({ deviceKey = process.env.AIRLINK_DEVICE_KEY || null 
       return sendJson(res, 200, {
         status: 'ok',
         service: 'live-phone-call-emulator',
-        version: '1.7.0',
+        version: '1.8.0',
         antenna_module: 'AIRLINK Android-Antenna v1.2 (SIMULATED, no physical antenna access)',
         state: 'SIMULATED',
         external_actions_enabled: false,
@@ -156,6 +158,39 @@ function createRelayServer({ deviceKey = process.env.AIRLINK_DEVICE_KEY || null 
       return found ? sendJson(res, 200, found) : sendJson(res, 404, { error: 'unknown_discovery_profile' });
     }
     if (pathname === '/api/orthogonal-origin') return sendJson(res, 200, orthogonal.orthogonalOrigin());
+    if (pathname === '/api/intersection-engine' && req.method === 'GET') {
+      return sendJson(res, 200, intersectionEngine.snapshot());
+    }
+    if (pathname === '/api/intersection-engine/compartments' && req.method === 'POST') {
+      let body = '';
+      req.on('data', (c) => { body += c; if (body.length > 16384) req.destroy(); });
+      req.on('end', () => {
+        try {
+          const compartment = intersectionEngine.createCompartment(JSON.parse(body || '{}'));
+          record({ event_id: crypto.randomUUID(), kind: 'compartment_created', from: 'ORIGIN-INTERSECTION-01', to: null, compartment_id: compartment.id, timestamp_utc: compartment.created_at_utc, state: 'SIMULATED' });
+          return sendJson(res, 201, compartment);
+        } catch (e) {
+          return sendJson(res, e.code === 'consent_required' ? 403 : 400, { error: e.code || 'invalid_compartment', detail: e.message });
+        }
+      });
+      return;
+    }
+    if (pathname.startsWith('/api/intersection-engine/compartments/') && req.method === 'DELETE') {
+      const id = pathname.slice('/api/intersection-engine/compartments/'.length);
+      const revoked = intersectionEngine.revokeCompartment(id);
+      return revoked ? sendJson(res, 200, revoked) : sendJson(res, 404, { error: 'unknown_compartment', id });
+    }
+    if (pathname === '/api/intersection-engine/translate' && req.method === 'POST') {
+      let body = '';
+      req.on('data', (c) => { body += c; if (body.length > 16384) req.destroy(); });
+      req.on('end', () => {
+        try {
+          const { adapter, input } = JSON.parse(body || '{}');
+          return sendJson(res, 200, intersectionEngine.translate(adapter, input));
+        } catch (e) { return sendJson(res, 400, { error: 'translate_failed', detail: e.message }); }
+      });
+      return;
+    }
     if (pathname === '/api/ledger') {
       return sendJson(res, 200, { state: 'SIMULATED', timestamp_utc: nowUtc(), events: ledger.slice(-100) });
     }
@@ -291,7 +326,7 @@ if (require.main === module) {
   const host = process.env.HOST || '127.0.0.1';
   const { server } = createRelayServer();
   server.listen(port, host, () => {
-    console.log(`live-phone-call-emulator v1.7 SIMULATED relay on http://${host}:${port}`);
+    console.log(`live-phone-call-emulator v1.8 SIMULATED relay on http://${host}:${port}`);
     console.log('ZENITH-01 TEL-001 tele://zenith-01 | SOLAR-02 TEL-002 tele://solar-02');
     console.log('Diagnostics: /health  /api/tele-addresses  /tele/TEL-001  /tele/TEL-002  /api/antenna  /api/antipodal');
   });

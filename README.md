@@ -160,6 +160,16 @@ injunction gate with eight defined encapsulation layers.
 `/api/discovery`, `/api/orthogonal-origin`, `/tele/TEL-003|004`.
 Detail: [docs/DISCOVERY-AND-ORTHOGONAL-ORIGIN.md](docs/DISCOVERY-AND-ORTHOGONAL-ORIGIN.md).
 
+## Intersection Intelligence Engine (v1.8)
+
+Consent-gated ORIGIN-INTERSECTION-01 compartments (purpose + data
+schema, independently revocable, collection disabled by default),
+translator adapters (JSON/XML/CSV/text/app-event, ten language
+profiles), and crypto-lingual SHA-256 provenance envelopes with
+signing/encryption explicitly UNCONFIGURED. Dashboard registry with
+consent checkbox and create/revoke controls.
+Detail: [docs/INTERSECTION-ENGINE.md](docs/INTERSECTION-ENGINE.md).
+
 ## Test
 
 ```bash

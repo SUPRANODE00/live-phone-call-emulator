@@ -9,7 +9,7 @@
 </head>
 <body>
 <header>
-  <p class="kicker">D3M13N 𖤐 CAPSULECRAFT · AIRLINK Tele-Address + Android-Antenna + Antipodal + Discovery + Orthogonal v1.7</p>
+  <p class="kicker">D3M13N 𖤐 CAPSULECRAFT · AIRLINK Tele-Address + Android-Antenna + Antipodal + Intersection Engine v1.8</p>
   <h1>Live Phone Call Emulator</h1>
   <p class="sub">Two virtual daemons, independently addressable by Tele-Number, exchanging synthetic signal pulses through a controlled bridge.</p>
   <p class="banner"><strong>SIMULATED ONLY.</strong> All pins and energy pulses are simulated. No actual phone calls, RF transmissions, or physical electrical conduction. Tele-Numbers are internal proposed addresses — not public telephone numbers or carrier-assigned URLs. <code>external_actions_enabled=false</code></p>
@@ -69,6 +69,20 @@
     <p class="hint">ZENITH-01 (+) / SOLAR-02 (−) on axis X and LUNA-03 (+) / ECLIPSE-04 (−) on axis Y intersect at 90°. Battery/polarity and micro-frequency metrics are synthetic. ORIGIN-INTERSECTION-01 is gated DENY by default: a new origin there requires a separately identified, consent-authorized compartment.</p>
     <div class="grid" id="orthogonal"></div>
     <p class="hint" id="intersection"></p>
+  </section>
+
+  <section class="panel" aria-label="Intersection Intelligence Engine">
+    <h2>Intersection Intelligence Engine <span class="muted">consent-gated compartments</span></h2>
+    <p class="hint">ORIGIN-INTERSECTION-01 compartments require explicit consent, carry a purpose and data schema, are independently revocable, and keep data collection disabled by default. Translators: JSON/XML/CSV/plain-text/app-event adapters, ten language-routing profiles. Crypto-lingual provenance is a SHA-256 hash chain; signing and encryption are explicitly UNCONFIGURED.</p>
+    <div class="row">
+      <input id="cmp-name" placeholder="Compartment name" aria-label="Compartment name">
+      <input id="cmp-purpose" placeholder="Purpose" aria-label="Compartment purpose">
+      <label><input type="checkbox" id="cmp-consent"> I consent to create this compartment</label>
+      <button id="cmp-create" class="primary">Create compartment</button>
+    </div>
+    <p class="hint" id="cmp-status"></p>
+    <div id="compartments"></div>
+    <p class="hint" id="adapters"></p>
   </section>
 
   <section class="panel">

@@ -382,3 +382,61 @@ async function refreshDiscoveryOrthogonal() {
 }
 refreshDiscoveryOrthogonal();
 setInterval(refreshDiscoveryOrthogonal, 5000);
+
+/* Intersection Intelligence Engine dashboard controls. */
+const localCompartments = [];
+function renderCompartments(list, adaptersText) {
+  $('#compartments').innerHTML = list.length ? list.map((c) => `
+    <article class="card"><p class="kicker">${esc(c.id)} · ${esc(c.status)}</p>
+    <h2>${esc(c.name)}</h2>
+    <dl><dt>Purpose</dt><dd>${esc(c.purpose)}</dd>
+    <dt>Data collection</dt><dd>${c.data_collection_enabled ? 'enabled' : 'disabled (default)'}</dd>
+    <dt>Provenance</dt><dd><code>${esc((c.provenance?.chain_hash_sha256 || '').slice(0, 16))}…</code> signing/encryption UNCONFIGURED</dd></dl>
+    ${c.status === 'active' ? `<button data-revoke="${esc(c.id)}">Revoke</button>` : ''}
+    </article>`).join('') : '<p class="hint">No compartments yet.</p>';
+  if (adaptersText) $('#adapters').textContent = adaptersText;
+  document.querySelectorAll('[data-revoke]').forEach((b) => b.addEventListener('click', async () => {
+    if (['localhost', '127.0.0.1'].includes(location.hostname)) {
+      await fetch(`/api/intersection-engine/compartments/${b.dataset.revoke}`, { method: 'DELETE' });
+    } else {
+      const c = localCompartments.find((x) => x.id === b.dataset.revoke);
+      if (c) c.status = 'revoked';
+    }
+    refreshIntersection();
+  }));
+}
+async function refreshIntersection() {
+  if (['localhost', '127.0.0.1'].includes(location.hostname)) {
+    try {
+      const d = await (await fetch('/api/intersection-engine')).json();
+      renderCompartments(d.compartments,
+        `Adapters: ${d.translators.adapters.map((a) => `${a.format} (${a.status})`).join(' · ')} · Languages: ${d.translators.languages.map((l) => l.code).join(', ')}`);
+      return;
+    } catch { /* fall through */ }
+  }
+  renderCompartments(localCompartments,
+    'Adapters: JSON (operational) · XML (profile_only) · CSV (operational) · Plain text (operational) · Application event (profile_only) · Languages: en, es, fr, de, pt, it, nl, ja, ko, zh · static-page local model');
+}
+$('#cmp-create').addEventListener('click', async () => {
+  const payload = {
+    name: $('#cmp-name').value.trim(),
+    purpose: $('#cmp-purpose').value.trim(),
+    data_schema: {},
+    consent: $('#cmp-consent').checked,
+  };
+  if (!payload.consent) { $('#cmp-status').textContent = 'Consent required — compartment not created.'; return; }
+  if (!payload.name || !payload.purpose) { $('#cmp-status').textContent = 'Name and purpose are required.'; return; }
+  if (['localhost', '127.0.0.1'].includes(location.hostname)) {
+    const r = await fetch('/api/intersection-engine/compartments', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload),
+    });
+    const d = await r.json();
+    $('#cmp-status').textContent = r.ok ? `Created ${d.id} (data collection disabled).` : `Rejected: ${d.detail || d.error}`;
+  } else {
+    const c = { id: `CMP-LOCAL-${localCompartments.length + 1}`, ...payload, status: 'active', data_collection_enabled: false, provenance: { chain_hash_sha256: 'static-page-model' } };
+    localCompartments.push(c);
+    $('#cmp-status').textContent = `Created ${c.id} locally on this static page (run the relay for the real registry).`;
+  }
+  refreshIntersection();
+});
+refreshIntersection();
