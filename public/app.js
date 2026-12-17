@@ -515,3 +515,23 @@ $('#scan-sim').addEventListener('click', async () => {
   }
 });
 refreshReceiver();
+
+/* Hardware spectrum panel (hashed identity only). */
+async function refreshHardware() {
+  let figures = [
+    { figure: 'RING-4179', device_name: 'R01L 4179', role: 'SELF-4179 ring, zenith pole figure', pole: 'ZENITH-01', tele_number: 'TEL-001', mac_last_pair: '79', locally_recognized: false },
+    { figure: 'WATCH-AIR4', device_name: 'iTOUCH Air 4', role: 'watch, solar pole figure', pole: 'SOLAR-02', tele_number: 'TEL-002', mac_last_pair: '3D', locally_recognized: false },
+  ];
+  if (['localhost', '127.0.0.1'].includes(location.hostname)) {
+    try { figures = (await (await fetch('/api/hardware-spectrum')).json()).figures; } catch { /* local list stands */ }
+  }
+  $('#hardware').innerHTML = figures.map((f) => `
+    <article class="card"><p class="kicker">${esc(f.figure)} · ${esc(f.tele_number)}</p>
+    <h2>${esc(f.device_name)}</h2>
+    <dl><dt>Role</dt><dd>${esc(f.role)}</dd>
+    <dt>Pole</dt><dd>${esc(f.pole)}</dd>
+    <dt>Bluetooth address</dt><dd>hashed identity · ends :${esc(f.mac_last_pair)} · raw address never published</dd>
+    <dt>Local recognition</dt><dd>${f.locally_recognized ? 'recognized via environment' : 'set env var locally to enable'}</dd>
+    <dt>Conversion</dt><dd>analog → micro → digital → protocol → daemon</dd></dl></article>`).join('');
+}
+refreshHardware();

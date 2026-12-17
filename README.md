@@ -195,6 +195,15 @@ four daemons at the corners of the center-origin square inside a
 every real endpoint, pin/bus inspector, animated signal pulses along the traces (toggleable, respects prefers-reduced-motion). Endpoints verified against
 `server.js`.
 
+## Hardware Spectrum (v2.3)
+
+Erik's R01L 4179 ring (zenith figure) and iTOUCH Air 4 watch (solar
+figure) integrated as hardware figures with the analog → micro →
+digital → protocol → daemon conversion chain. Raw Bluetooth MAC
+addresses are never committed or published; hashed identity only,
+local recognition via environment variables.
+Detail: [docs/HARDWARE-SPECTRUM.md](docs/HARDWARE-SPECTRUM.md).
+
 ## Test
 
 ```bash

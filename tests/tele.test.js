@@ -425,3 +425,22 @@ test('3D architecture map: cubicle origin, real endpoints only', () => {
   const pub = fs.readFileSync(path.join(__dirname, '..', 'public', 'architecture.html'), 'utf8');
   assert.equal(pub, html);
 });
+
+const hardwareSpectrum = require('../lib/hardware-spectrum');
+
+test('hardware spectrum: hashed figures, conversion chain, no raw MAC stored', async () => {
+  assert.equal(hardwareSpectrum.normalizeMac('aa-bb-cc-dd-ee-ff'), 'AA:BB:CC:DD:EE:FF');
+  assert.equal(hardwareSpectrum.normalizeMac('nope'), null);
+  const snap = hardwareSpectrum.spectrum({ AIRLINK_HW_RING_MAC: 'AA:BB:CC:DD:EE:79' });
+  assert.equal(snap.figures.length, 2);
+  assert.equal(snap.figures[0].locally_recognized, true);
+  assert.ok(snap.figures[0].figure_id.startsWith('HW-'));
+  assert.ok(!JSON.stringify(snap).includes('AA:BB:CC:DD:EE:79'));
+  assert.deepEqual(snap.conversion_chain.map((c) => c.stage),
+    ['analog', 'micro', 'digital', 'protocol', 'daemon']);
+  await withServer(async (base) => {
+    const live = await (await fetch(`${base}/api/hardware-spectrum`)).json();
+    assert.equal(live.figures[0].device_name, 'R01L 4179');
+    assert.equal(live.figures[1].device_name, 'iTOUCH Air 4');
+  });
+});
