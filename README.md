@@ -228,6 +228,15 @@ remove Erik's consent/privacy/simulated boundaries. IONOS
 database connection is website/presence-only per IONOS.
 Detail: [docs/CONNECTIVITY.md](docs/CONNECTIVITY.md).
 
+## Node-Daemon @ Address Scheme (v2.8)
+
+Active `<node>@<daemon>` addresses (e.g. `hw-phone@solar-02`,
+`human-self-4179@zenith-01`) plus `tele://<daemon>/<node>` form:
+`GET /api/address-scheme`, `POST /api/address-scheme/resolve`.
+Loop-automated file data tree with SHA-256 roll-up:
+`GET /api/file-tree`. Detail:
+[docs/ADDRESS-SCHEME.md](docs/ADDRESS-SCHEME.md).
+
 ## Test
 
 ```bash

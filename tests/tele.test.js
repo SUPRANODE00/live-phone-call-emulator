@@ -521,3 +521,35 @@ test('connectivity registry: true where real, safety false held with reasons', a
     assert.equal(live.module, 'Connectivity Registry');
   });
 });
+
+const { resolveAddress, addressRegistry, fileDataTree } = require('../lib/address-scheme');
+
+test('node-daemon @ address scheme resolves active addresses', async () => {
+  assert.equal(resolveAddress('hw-phone@solar-02').ok, true);
+  assert.equal(resolveAddress('tele://zenith-01/human-self-4179').tele_number, 'TEL-001');
+  const mismatch = resolveAddress('hw-phone@zenith-01');
+  assert.equal(mismatch.ok, false);
+  assert.equal(mismatch.canonical_address, 'hw-phone@solar-02');
+  assert.equal(resolveAddress('not an address').ok, false);
+  assert.equal(addressRegistry().addresses.length, 5);
+  await withServer(async (base) => {
+    const reg = await (await fetch(`${base}/api/address-scheme`)).json();
+    assert.ok(reg.addresses.every((a) => a.active));
+    const res = await fetch(`${base}/api/address-scheme/resolve`, {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ address: 'hw-ring-4179@zenith-01' }),
+    });
+    assert.equal((await res.json()).node_id, 'HW-RING-4179');
+  });
+});
+
+test('loop-automated file data tree hashes the project', async () => {
+  const tree = fileDataTree(require('node:path').join(__dirname, '..'));
+  assert.ok(tree.file_count >= 50);
+  assert.match(tree.root_sha256, /^[0-9a-f]{64}$/);
+  await withServer(async (base) => {
+    const live = await (await fetch(`${base}/api/file-tree`)).json();
+    assert.equal(live.loop, 'regenerated_on_request');
+    assert.ok(live.total_bytes > 0);
+  });
+});
