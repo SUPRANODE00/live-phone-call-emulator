@@ -7,8 +7,9 @@ would be a false claim or remove a protection Erik authored
 (consent gates, privacy, simulated labelling,
 `external_actions_enabled=false`).
 
-Live registry: `GET /api/connectivity` (11 true / 11 held with
-reasons at v2.7).
+Live registry: `GET /api/connectivity` (12 true / 10 held with
+reasons at v2.8; IONOS deployed live 2026-12-17 at
+https://airlink.houstonsataniccouncil.com/api/?route=health).
 
 ## IONOS database connection (website/presence only)
 
