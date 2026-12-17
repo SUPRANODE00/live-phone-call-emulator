@@ -211,6 +211,15 @@ identifier classes attached (`GET /api/endpoint-map`), each node able to communi
 identifier values never committed, published, or stored.
 Detail: [docs/ENDPOINT-MAP.md](docs/ENDPOINT-MAP.md).
 
+## IONOS Webspace Scheme (v2.6)
+
+`ionos/` folder file tree for HoustonSatanicCouncil.com hosting:
+phpMyAdmin SQL schema (`ionos/sql/001_airlink_schema.sql`, 8
+tables, hashed identity only), PHP API mirror under
+`ionos/public_html/airlink/`, server-only config, deploy runbook
+and verify script. Deployment is Erik's IONOS/Termux step.
+Detail: [ionos/README-DEPLOY.md](ionos/README-DEPLOY.md).
+
 ## Test
 
 ```bash

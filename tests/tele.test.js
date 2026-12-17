@@ -484,3 +484,25 @@ test('node-daemon communication: queued offline, delivered, unknown node', async
     assert.ok(session.session_id.startsWith('COM-'));
   });
 });
+
+test('ionos scheme: file tree, schema tables, no raw identifiers, config gitignored', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const root = path.join(__dirname, '..', 'ionos');
+  for (const rel of ['README-DEPLOY.md', 'sql/001_airlink_schema.sql',
+    'public_html/airlink/index.php', 'public_html/airlink/config.example.php',
+    'public_html/airlink/api/index.php', 'public_html/airlink/.htaccess',
+    'scripts/verify.sh']) {
+    assert.ok(fs.existsSync(path.join(root, rel)), rel);
+  }
+  const sql = fs.readFileSync(path.join(root, 'sql/001_airlink_schema.sql'), 'utf8');
+  for (const table of ['airlink_daemons', 'airlink_nodes', 'airlink_identifiers',
+    'airlink_endpoints', 'airlink_communications', 'airlink_observations',
+    'airlink_compartments', 'airlink_ledger']) {
+    assert.match(sql, new RegExp(`CREATE TABLE IF NOT EXISTS ${table}`));
+  }
+  assert.doesNotMatch(sql, /\b\d{15}\b/); // no IMEI-length values
+  const gitignore = fs.readFileSync(path.join(__dirname, '..', '.gitignore'), 'utf8');
+  assert.match(gitignore, /ionos\/public_html\/airlink\/config\.php/);
+  assert.ok(!fs.existsSync(path.join(root, 'public_html/airlink/config.php')));
+});

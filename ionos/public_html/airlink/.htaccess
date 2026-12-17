@@ -1,0 +1,5 @@
+# AIRLINK webspace: never serve server-only config over HTTP.
+<Files "config.php">
+  Require all denied
+</Files>
+Options -Indexes

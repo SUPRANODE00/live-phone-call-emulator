@@ -2,3 +2,6 @@ node_modules/
 *.log
 .DS_Store
 data/
+
+# Server-only IONOS config (never commit)
+ionos/public_html/airlink/config.php
