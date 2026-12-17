@@ -100,10 +100,28 @@ live-phone-call-emulator/
     └── tele.test.js
 ```
 
+## Antipodal Tunnel (simulated)
+
+ZENITH-01 at the origin (φ, λ, h) mirrors state with SOLAR-02 at the
+exact antipode (−φ, λ ± 180°, h) — Houston example (29.7604, −95.3698)
+→ (−29.7604, 84.6302), ECEF(antipode) = −ECEF(origin). Full-duplex
+length-prefixed JSON frames with `source_pole` + monotonic `seq` loop
+prevention, passive state mirroring, and heartbeats, on the webpage
+and via `GET /api/antipodal`. The Python daemon runs loopback-only in
+simulated mode; live sockets/mTLS/WireGuard require explicit approval.
+
+```bash
+python3 python/antipodal_tunnel_daemon.py --cycles 3
+curl http://127.0.0.1:3000/api/antipodal
+```
+
+Detail: [docs/ANTIPODAL-TUNNEL.md](docs/ANTIPODAL-TUNNEL.md).
+
 ## Test
 
 ```bash
-npm test
+npm test          # Node: registry, relay, antenna, antipodal
+npm run test:py   # Python: antipodal solver + loopback tunnel
 ```
 
 ## Next milestone

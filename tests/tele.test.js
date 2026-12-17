@@ -136,3 +136,27 @@ test('GET /api/antenna serves registry, per-daemon telemetry, and scan', async (
     assert.equal((await fetch(`${base}/api/antenna/TEL-999`)).status, 404);
   });
 });
+
+const { antipode, antipodalPair } = require('../lib/antipodal');
+
+test('antipodal pair inverts coordinates and ECEF exactly', () => {
+  const pair = antipodalPair();
+  assert.equal(pair.origin.point.latitude, 29.7604);
+  assert.equal(pair.antipode.point.latitude, -29.7604);
+  assert.equal(pair.antipode.point.longitude, 84.6302);
+  assert.equal(pair.verification.axis_inversion_exact_at_sea_level, true);
+  assert.ok(Math.abs(pair.origin.ecef.x + pair.antipode.ecef.x) < 0.02);
+  assert.equal(antipode({ latitude: 0, longitude: 0, altitude_m: 0 }).longitude, 180);
+  assert.throws(() => antipode({ latitude: 91, longitude: 0 }), RangeError);
+});
+
+test('GET /api/antipodal serves the pair and validates coordinates', async () => {
+  await withServer(async (base) => {
+    const pair = await (await fetch(`${base}/api/antipodal`)).json();
+    assert.equal(pair.antipode.daemon_id, 'SOLAR-02');
+    assert.equal(pair.state, 'SIMULATED');
+    const custom = await (await fetch(`${base}/api/antipodal?lat=10&lon=170&alt=0`)).json();
+    assert.equal(custom.antipode.point.longitude, -10);
+    assert.equal((await fetch(`${base}/api/antipodal?lat=91&lon=0`)).status, 400);
+  });
+});

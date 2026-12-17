@@ -201,3 +201,52 @@ $('#scan').addEventListener('click', async () => {
 });
 refreshAntennas();
 setInterval(refreshAntennas, 2000);
+
+/* Antipodal tunnel panel (SIMULATED). Origin = supplied Houston example. */
+const ANTIPODAL_ORIGIN = { latitude: 29.7604, longitude: -95.3698, altitude_m: 15 };
+function antipodeOf(p) {
+  let lon = p.longitude > 0 ? p.longitude - 180 : p.longitude + 180;
+  if (lon === -180 && p.longitude === 0) lon = 180;
+  const r6 = (v) => Math.round(v * 1e6) / 1e6;
+  return { latitude: r6(-p.latitude), longitude: r6(lon), altitude_m: p.altitude_m };
+}
+function ecefOf(p) {
+  const r = 6371000 + p.altitude_m;
+  const lat = p.latitude * Math.PI / 180, lon = p.longitude * Math.PI / 180;
+  const r2 = (v) => Math.round(v * 100) / 100;
+  return { x: r2(r * Math.cos(lat) * Math.cos(lon)), y: r2(r * Math.cos(lat) * Math.sin(lon)), z: r2(r * Math.sin(lat)) };
+}
+let tunnelSeq = 0;
+function renderAntipodal(pair, source) {
+  const card = (n) => `
+    <article class="card">
+      <p class="kicker">${esc(n.pole)} · ${esc(n.daemon_id)} · ${esc(n.tele_number)}</p>
+      <p class="tele">${esc(n.point.latitude)}°, ${esc(n.point.longitude)}°</p>
+      <dl>
+        <dt>Altitude</dt><dd>${esc(n.point.altitude_m)} m</dd>
+        <dt>ECEF</dt><dd>(${esc(n.ecef.x)}, ${esc(n.ecef.y)}, ${esc(n.ecef.z)}) m</dd>
+        <dt>Listener</dt><dd><code>${esc(n.listen)}</code> <span class="muted">loopback model</span></dd>
+      </dl>
+    </article>`;
+  $('#antipodal').innerHTML = card(pair.origin) + card(pair.antipode);
+  $('#antipodal-source').textContent = source;
+}
+async function refreshAntipodal() {
+  if (['localhost', '127.0.0.1'].includes(location.hostname)) {
+    try {
+      const r = await fetch('/api/antipodal');
+      if (r.ok) { renderAntipodal(await r.json(), 'live from GET /api/antipodal · SIMULATED'); return; }
+    } catch { /* fall through */ }
+  }
+  const anti = antipodeOf(ANTIPODAL_ORIGIN);
+  renderAntipodal({
+    origin: { daemon_id: 'ZENITH-01', tele_number: 'TEL-001', pole: 'ORIGIN', point: ANTIPODAL_ORIGIN, ecef: ecefOf(ANTIPODAL_ORIGIN), listen: '127.0.0.1:9101' },
+    antipode: { daemon_id: 'SOLAR-02', tele_number: 'TEL-002', pole: 'ANTIPODE', point: anti, ecef: ecefOf(anti), listen: '127.0.0.1:9102' },
+  }, 'in-browser SIMULATED model · ECEF(antipode) = −ECEF(origin)');
+}
+$('#heartbeat').addEventListener('click', () => {
+  tunnelSeq += 1;
+  const fromOrigin = identity.tele_number === 'TEL-001';
+  log('tunnel heartbeat', `${fromOrigin ? 'ZENITH-01 ORIGIN' : 'SOLAR-02 ANTIPODE'} → ${fromOrigin ? 'SOLAR-02 ANTIPODE' : 'ZENITH-01 ORIGIN'} · seq=${tunnelSeq} · source_pole=${fromOrigin ? 'ORIGIN' : 'ANTIPODE'} · mirrored passively, no echo · SIMULATED`);
+});
+refreshAntipodal();
