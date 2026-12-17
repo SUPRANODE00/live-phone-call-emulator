@@ -412,3 +412,16 @@ test('discovery receiver: decode, simulated scan, identifier rejection, auth', a
     assert.ok([401, 503].includes(unauth.status));
   });
 });
+
+test('3D architecture map: cubicle origin, real endpoints only', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const html = fs.readFileSync(path.join(__dirname, '..', 'architecture.html'), 'utf8');
+  assert.match(html, /Cubicle Origin/);
+  assert.match(html, /ZENITH-01/);
+  assert.match(html, /\/api\/discovery\/receiver/);
+  assert.doesNotMatch(html, /\/api\/core\//);
+  assert.doesNotMatch(html, /heart\.html/);
+  const pub = fs.readFileSync(path.join(__dirname, '..', 'public', 'architecture.html'), 'utf8');
+  assert.equal(pub, html);
+});

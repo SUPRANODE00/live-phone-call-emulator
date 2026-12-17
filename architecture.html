@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>AIRLINK architecture in 3D — Cubicle Origin &amp; Wired Circuitry</title>
+<meta name="description" content="Interactive 3D map of the AIRLINK live-phone-call-emulator project: four daemons at the center origin of a square inside a cubicle wireframe, PCB circuitry traces to every real endpoint.">
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{box-sizing:border-box;color-scheme:dark;--bg:#17101f;--pane:#221830;--line:#4a3a60;--ink:#efe9dd;--dim:#b4a8c4;--red:#ff5d6c;--cyan:#62dbe8;--gold:#e8b75a;--pcb:#39ff9c;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+*{box-sizing:inherit}html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:15px/1.5 "Chakra Petch",system-ui,sans-serif;display:grid;grid-template:auto minmax(0,1fr)/minmax(0,1fr) 350px}
+header{grid-column:1/-1;padding:12px 18px;border-bottom:1px solid var(--line)}h1{font-size:22px;margin:0}header p{margin:0;color:var(--dim)}
+#stage{position:relative;min-height:0;touch-action:none;cursor:grab;overflow:hidden}canvas{display:block}
+aside{background:var(--pane);border-left:1px solid var(--line);padding:16px;overflow:auto}
+h2{margin:0 0 6px;font-size:19px}code{color:var(--cyan);overflow-wrap:anywhere;display:block}.lim{color:var(--gold)}.pcb{color:var(--pcb)}
+button{font:inherit;background:none;color:var(--ink);border:1px solid var(--line);border-radius:4px;padding:5px 9px;cursor:pointer}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg)}button:focus-visible{outline:2px solid var(--cyan)}
+nav{display:flex;flex-wrap:wrap;gap:6px;margin-top:16px;border-top:1px solid var(--line);padding-top:14px}
+@media(max-width:760px){body{grid-template:auto minmax(0,1fr) 42%/minmax(0,1fr)}aside{border-left:0;border-top:1px solid var(--line)}}
+</style>
+</head>
+<body>
+<header>
+  <h1>AIRLINK v2.1 — Cubicle Origin &amp; Wired Circuitry</h1>
+  <p>Four daemons form the center origin of a square inside a cubicle. Green PCB traces wire every endpoint. Drag to rotate, scroll to zoom, click any node to inspect. All SIMULATED; external_actions_enabled=false.</p>
+</header>
+<div id="stage"></div>
+<aside><div id="info" aria-live="polite"></div><nav id="nav"></nav></aside>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const C={red:0xff5d6c,cyan:0x62dbe8,gold:0xe8b75a,ink:0xefe9dd,pcb:0x39ff9c,cubicle:0x4a3a60};
+
+// id, name, position, color, description, endpoints, limit, circuit_pin
+// Endpoints verified against server.js (v2.1).
+const P=[
+  ["heart","Intersection origin",[0,0,0],C.red,"ORIGIN-INTERSECTION-01 at the X⊥Y axis crossing. Consent-gated compartments, translators, SHA-256 provenance.",["GET /api/intersection-engine","POST /api/intersection-engine/compartments","DELETE /api/intersection-engine/compartments/:id","GET /api/orthogonal-origin"],"Gate DENY_BY_DEFAULT; signing/encryption UNCONFIGURED.","BUS: CORE-00 | 3.3V/GND"],
+  ["shield","Injunction gate",[0,2.8,0],C.gold,"Consent gate for compartments plus pairing-key auth for companion reports.",["consent:true required (403 otherwise)","X-Airlink-Device-Key header"],"Software access control only.","BUS: GATE-SHLD | DENY_BY_DEFAULT"],
+  ["zen","ZENITH-01",[2.2,0,2.2],C.cyan,"Corner NE of the daemon origin square. X axis 0°, positive pole, Origin daemon, independent process.",["/tele/TEL-001","127.0.0.1:3101","tele://zenith-01"],"Loopback process; BLE advertising opt-in from Android companion.","PIN: D1-TX/RX | +5V | AIRLINK-A"],
+  ["sol","SOLAR-02",[-2.2,0,-2.2],C.cyan,"Corner SW of the daemon origin square. X axis 180°, negative pole, Receiver daemon, independent process.",["/tele/TEL-002","127.0.0.1:3102","tele://solar-02"],"Loopback process; BLE advertising opt-in from Android companion.","PIN: D2-TX/RX | GND | AIRLINK-B"],
+  ["luna","LUNA-03",[-2.2,0,2.2],C.cyan,"Corner NW of the daemon origin square. Y axis 90°, positive pole.",["/tele/TEL-003","tele://luna-03"],"Logical pole (no separate process yet); BLE advertiser wired in companion.","PIN: D3-TX/RX | +5V | AIRLINK-C"],
+  ["ecl","ECLIPSE-04",[2.2,0,-2.2],C.cyan,"Corner SE of the daemon origin square. Y axis 270°, negative pole.",["/tele/TEL-004","tele://eclipse-04"],"Logical pole (no separate process yet); BLE advertiser wired in companion.","PIN: D4-TX/RX | GND | AIRLINK-D"],
+  ["relay","WebSocket relay",[0,-3.5,0],C.ink,"Controlled bridge on :3000. Timestamped pulses, acks, queued offline delivery, daemon registration.",["ws://127.0.0.1:3000/","GET /health","GET /api/tele-addresses"],"Loopback by design; live sockets beyond loopback need explicit approval.","BUS: WS-BRIDGE | UART/TCP"],
+  ["web","Browser dashboard",[-6.5,4.2,4.2],C.ink,"Dialer, antenna, Baphomet Radius, discovery, receiver, orthogonal, intersection, and multimodal panels.",["/ (index.html, public/app.js)","GET /api/antenna"],"Static page runs labelled in-browser models; localhost uses real APIs.","TRACE: UI-01 → WS-BRIDGE"],
+  ["droid","Android companion",[6.5,-3.2,4.2],C.ink,"Kotlin scaffold: permitted cellular/Wi-Fi snapshot, BLE advertisers, BLE scanner, pairing-key reports.",["POST /api/device-telemetry","POST /api/discovery/receiver/observations"],"APK compile, pairing, and physical BLE tests pending on device.","TRACE: BLE-02 → D1/D2"],
+  ["recv","Discovery receiver",[6.5,4.2,-4.2],C.gold,"Decodes AIRLINK advertisements, identifies daemon + hovercraft, RSSI/distance/within-radius registry.",["GET /api/discovery/receiver","POST /api/discovery/receiver/simulated-scan","GET /api/discovery"],"Simulated scan labelled; real scan opt-in in companion.","TRACE: RX-03 → CORE-00"],
+  ["broker","Multimodal broker",[-6.5,3.8,-4.2],C.gold,"Agent/broker/client routing across simulated modalities, eight increments, ack + provenance + resume.",["GET /api/multimodal","POST /api/multimodal/transmit"],"O-RAN UNAVAILABLE; RAT = Radio Access Technology.","TRACE: BRK-04 → CORE-00"],
+  ["anti","Antipodal tunnel",[-6.5,-3.5,-4.2],C.gold,"Loopback Python daemon pair, Houston origin to antipode, ECEF negated, echo-proof mirroring.",["GET /api/antipodal","python/antipodal_tunnel_daemon.py"],"Simulated mode refuses non-loopback binds.","TRACE: TUN-05 → D1/D2"],
+  ["baph","Baphomet Radius",[6.5,0,0],C.red,"Simulated energy retention/amplification and hovercraft radius-sweep shield per daemon, feet metrics.",["GET /api/baphomet-radius","GET /api/energy","GET /api/hovercraft"],"Symbolic model only; no physical energy or EMF.","TRACE: BPH-06 → CORE-00"],
+  ["log","Signal ledger",[0,-6.5,-6.5],C.ink,"Timestamped UTC event ledger for pulses, compartments, transmissions, and observations.",["GET /api/ledger"],"In-memory on the relay; daemon ledgers are JSONL files.","TRACE: LOG-07 → WS-BRIDGE"]
+];
+
+const L=[
+  ["zen","luna"],["luna","sol"],["sol","ecl"],["ecl","zen"],
+  ["heart","zen"],["heart","sol"],["heart","luna"],["heart","ecl"],
+  ["heart","shield"],["heart","relay"],
+  ["relay","zen"],["relay","sol"],["relay","luna"],["relay","ecl"],
+  ["web","relay"],["web","heart"],["droid","relay"],["droid","zen"],
+  ["heart","recv"],["heart","broker"],["heart","anti"],["heart","baph"],["heart","log"],
+  ["broker","recv"],["broker","anti"],["broker","baph"],["anti","sol"],["recv","ecl"],["log","relay"]
+];
+
+const info=document.getElementById("info"),nav=document.getElementById("nav"),stage=document.getElementById("stage");
+const meshes={},btns={};let pick=()=>{};
+
+function show(id){
+  const p=P.find(a=>a[0]===id);info.replaceChildren();
+  const add=(t,s,c)=>{const e=document.createElement(t);e.textContent=s;if(c)e.className=c;info.append(e)};
+  add("h2",p[1]);
+  add("p",p[4]);
+  add("code",p[7],"pcb");
+  p[5].forEach(x=>add("code",x));
+  add("p",p[6],"lim");
+  for(const k in btns)btns[k].setAttribute("aria-pressed",k===id);
+  pick(id);
+}
+
+P.forEach(p=>{const b=document.createElement("button");b.textContent=p[1];b.onclick=()=>show(p[0]);nav.append(btns[p[0]]=b)});
+
+function addCircuitTrace(a,b,color=C.pcb,opacity=0.85){
+  const mid1=new THREE.Vector3(b.x,a.y,a.z);
+  const mid2=new THREE.Vector3(b.x,a.y,b.z);
+  const pts=[a,mid1,mid2,b];
+  const geo=new THREE.BufferGeometry().setFromPoints(pts);
+  const mat=new THREE.LineBasicMaterial({color,transparent:true,opacity});
+  return new THREE.Line(geo,mat);
+}
+
+try{
+  const scene=new THREE.Scene(),cam=new THREE.PerspectiveCamera(45,1,.1,200),ren=new THREE.WebGLRenderer({antialias:true,alpha:true});
+  ren.setPixelRatio(Math.min(devicePixelRatio,2));stage.append(ren.domElement);
+  const world=new THREE.Group();scene.add(world);
+
+  scene.add(new THREE.AmbientLight(0xffffff,.65));
+  const sun=new THREE.DirectionalLight(0xffffff,.75);sun.position.set(6,10,8);scene.add(sun);
+
+  const cubicleGeo=new THREE.BoxGeometry(13,13,13);
+  const cubicleEdges=new THREE.EdgesGeometry(cubicleGeo);
+  world.add(new THREE.LineSegments(cubicleEdges,new THREE.LineBasicMaterial({color:C.cubicle,transparent:true,opacity:.65})));
+
+  const grid=new THREE.GridHelper(13,13,0x4a3a60,0x2e2240);
+  grid.position.y=-6.5;world.add(grid);
+
+  const sqGeo=new THREE.PlaneGeometry(4.4,4.4);
+  const sqMat=new THREE.MeshBasicMaterial({color:C.cyan,transparent:true,opacity:.08,side:THREE.DoubleSide});
+  const sqPlane=new THREE.Mesh(sqGeo,sqMat);sqPlane.rotation.x=Math.PI/2;world.add(sqPlane);
+  const sqBorder=new THREE.EdgesGeometry(sqGeo);
+  const sqLine=new THREE.LineSegments(sqBorder,new THREE.LineBasicMaterial({color:C.cyan,transparent:true,opacity:.9}));
+  sqLine.rotation.x=Math.PI/2;world.add(sqLine);
+
+  const shell=new THREE.Mesh(new THREE.IcosahedronGeometry(2.0,1),new THREE.MeshBasicMaterial({color:C.gold,wireframe:true,transparent:true,opacity:.32}));
+  world.add(shell);
+
+  P.forEach(([id,name,pos,col])=>{
+    const isDaemon=/zen|sol|luna|ecl/.test(id);
+    const g=id==="heart"?new THREE.OctahedronGeometry(.9):id==="shield"?new THREE.SphereGeometry(.32,16,12):id==="relay"?new THREE.TorusGeometry(.9,.22,10,40):isDaemon?new THREE.BoxGeometry(.85,.85,.85):new THREE.BoxGeometry(.95,.95,.95);
+    const m=new THREE.Mesh(g,new THREE.MeshStandardMaterial({color:col,roughness:.4,metalness:.2}));
+    m.position.set(...pos);if(id==="relay")m.rotation.x=Math.PI/2;
+    m.userData.id=id;world.add(meshes[id]=m);
+
+    const pad=new THREE.Mesh(new THREE.RingGeometry(.55,.72,16),new THREE.MeshBasicMaterial({color:C.pcb,side:THREE.DoubleSide,transparent:true,opacity:.7}));
+    pad.position.set(pos[0],pos[1]-.48,pos[2]);pad.rotation.x=Math.PI/2;
+    world.add(pad);
+
+    const c=document.createElement("canvas");c.width=512;c.height=80;const x=c.getContext("2d");
+    x.font='600 38px "Chakra Petch",sans-serif';x.textAlign="center";x.fillStyle="#efe9dd";x.fillText(name,256,52);
+    const s=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c),depthTest:false}));
+    s.scale.set(3.9,.6,1);s.position.set(pos[0],pos[1]+(id==="heart"?-1.35:1.05),pos[2]);world.add(s);
+  });
+
+  L.forEach(([a,b])=>{
+    const isCore=/zen|sol|luna|ecl|heart/.test(a)&&/zen|sol|luna|ecl|heart/.test(b);
+    world.add(addCircuitTrace(meshes[a].position,meshes[b].position,isCore?C.cyan:C.pcb,isCore?0.95:0.55));
+  });
+
+  let yaw=.72,pitch=.42,dist=26,moved=0;const pts=new Map(),ray=new THREE.Raycaster();
+  const draw=()=>{cam.position.set(dist*Math.cos(pitch)*Math.sin(yaw),dist*Math.sin(pitch),dist*Math.cos(pitch)*Math.cos(yaw));cam.lookAt(0,0,0);ren.render(scene,cam)};
+  pick=id=>{for(const k in meshes)meshes[k].scale.setScalar(k===id?1.35:1);draw()};
+  const size=()=>{const w=stage.clientWidth,h=stage.clientHeight;ren.setSize(w,h);cam.aspect=w/h;cam.fov=w<h?65:45;cam.updateProjectionMatrix();draw()};
+  new ResizeObserver(size).observe(stage);
+  const zoom=f=>{dist=Math.max(10,Math.min(55,dist*f));draw()};
+  stage.onpointerdown=e=>{if(!pts.size)moved=0;pts.set(e.pointerId,[e.clientX,e.clientY]);stage.setPointerCapture(e.pointerId)};
+  stage.onpointermove=e=>{const o=pts.get(e.pointerId);if(!o)return;const n=[e.clientX,e.clientY],dx=n[0]-o[0],dy=n[1]-o[1];moved+=Math.abs(dx)+Math.abs(dy);
+    if(pts.size===2){const q=[...pts].find(a=>a[0]!==e.pointerId)[1],d=v=>Math.hypot(v[0]-q[0],v[1]-q[1]);moved=99;zoom(d(o)/(d(n)||1))}
+    else{yaw-=dx*.008;pitch=Math.max(-1.2,Math.min(1.3,pitch+dy*.008));draw()}pts.set(e.pointerId,n)};
+  stage.onpointerup=e=>{pts.delete(e.pointerId);if(moved>8)return;const r=stage.getBoundingClientRect();
+    ray.setFromCamera({x:(e.clientX-r.left)/r.width*2-1,y:1-(e.clientY-r.top)/r.height*2},cam);
+    const h=ray.intersectObjects(Object.values(meshes))[0];if(h)show(h.object.userData.id)};
+  stage.onpointercancel=e=>pts.delete(e.pointerId);
+  stage.onwheel=e=>{e.preventDefault();zoom(e.deltaY>0?1.1:.9)};
+  document.fonts&&document.fonts.ready.then(draw);
+}catch(e){stage.textContent="The 3D view could not load. Use the part buttons to review the architecture."}
+show("heart");
+</script>
+</body>
+</html>
