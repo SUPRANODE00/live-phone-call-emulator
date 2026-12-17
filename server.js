@@ -27,6 +27,7 @@ const { keyMatches, createDeviceTelemetryStore } = require('./lib/device-telemet
 const discovery = require('./lib/discovery');
 const orthogonal = require('./lib/orthogonal');
 const { createIntersectionEngine } = require('./lib/intersection-engine');
+const { createPipeline } = require('./lib/multimodal-pipeline');
 
 const PUBLIC_DIR = path.join(__dirname, 'public');
 const MIME = {
@@ -45,6 +46,7 @@ const nowUtc = () => new Date().toISOString();
 function createRelayServer({ deviceKey = process.env.AIRLINK_DEVICE_KEY || null } = {}) {
   const deviceTelemetry = createDeviceTelemetryStore();
   const intersectionEngine = createIntersectionEngine();
+  const multimodalPipeline = createPipeline();
   const startedAt = Date.now();
   const ledger = [];
   const clients = new Map(); // session_id -> { ws, tele_number, daemon_id, connected_at }
@@ -80,7 +82,7 @@ function createRelayServer({ deviceKey = process.env.AIRLINK_DEVICE_KEY || null 
       return sendJson(res, 200, {
         status: 'ok',
         service: 'live-phone-call-emulator',
-        version: '1.8.0',
+        version: '1.9.0',
         antenna_module: 'AIRLINK Android-Antenna v1.2 (SIMULATED, no physical antenna access)',
         state: 'SIMULATED',
         external_actions_enabled: false,
@@ -190,6 +192,26 @@ function createRelayServer({ deviceKey = process.env.AIRLINK_DEVICE_KEY || null 
         } catch (e) { return sendJson(res, 400, { error: 'translate_failed', detail: e.message }); }
       });
       return;
+    }
+    if (pathname === '/api/multimodal' && req.method === 'GET') {
+      return sendJson(res, 200, multimodalPipeline.snapshot());
+    }
+    if (pathname === '/api/multimodal/transmit' && req.method === 'POST') {
+      let body = '';
+      req.on('data', (c) => { body += c; if (body.length > 16384) req.destroy(); });
+      req.on('end', () => {
+        try {
+          const session = multimodalPipeline.transmit(JSON.parse(body || '{}'));
+          record({ event_id: crypto.randomUUID(), kind: 'multimodal_transmit', from: session.from, to: session.to, session_id: session.session_id, route: session.broker_route.selected, timestamp_utc: session.timestamp_utc, state: 'SIMULATED' });
+          return sendJson(res, 202, session);
+        } catch (e) { return sendJson(res, 400, { error: 'transmit_failed', detail: e.message }); }
+      });
+      return;
+    }
+    if (pathname.startsWith('/api/multimodal/sessions/') && req.method === 'GET') {
+      const id = pathname.slice('/api/multimodal/sessions/'.length);
+      const session = multimodalPipeline.sessions.get(id);
+      return session ? sendJson(res, 200, session) : sendJson(res, 404, { error: 'unknown_session', id });
     }
     if (pathname === '/api/ledger') {
       return sendJson(res, 200, { state: 'SIMULATED', timestamp_utc: nowUtc(), events: ledger.slice(-100) });
@@ -326,7 +348,7 @@ if (require.main === module) {
   const host = process.env.HOST || '127.0.0.1';
   const { server } = createRelayServer();
   server.listen(port, host, () => {
-    console.log(`live-phone-call-emulator v1.8 SIMULATED relay on http://${host}:${port}`);
+    console.log(`live-phone-call-emulator v1.9 SIMULATED relay on http://${host}:${port}`);
     console.log('ZENITH-01 TEL-001 tele://zenith-01 | SOLAR-02 TEL-002 tele://solar-02');
     console.log('Diagnostics: /health  /api/tele-addresses  /tele/TEL-001  /tele/TEL-002  /api/antenna  /api/antipodal');
   });

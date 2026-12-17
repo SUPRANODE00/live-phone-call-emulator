@@ -9,7 +9,7 @@
 </head>
 <body>
 <header>
-  <p class="kicker">D3M13N 𖤐 CAPSULECRAFT · AIRLINK Tele-Address + Android-Antenna + Antipodal + Intersection Engine v1.8</p>
+  <p class="kicker">D3M13N 𖤐 CAPSULECRAFT · AIRLINK Tele-Address + Android-Antenna + Antipodal + Multimodal Pipeline v1.9</p>
   <h1>Live Phone Call Emulator</h1>
   <p class="sub">Two virtual daemons, independently addressable by Tele-Number, exchanging synthetic signal pulses through a controlled bridge.</p>
   <p class="banner"><strong>SIMULATED ONLY.</strong> All pins and energy pulses are simulated. No actual phone calls, RF transmissions, or physical electrical conduction. Tele-Numbers are internal proposed addresses — not public telephone numbers or carrier-assigned URLs. <code>external_actions_enabled=false</code></p>
@@ -86,6 +86,19 @@
     <p class="hint" id="cmp-status"></p>
     <div id="compartments"></div>
     <p class="hint" id="adapters"></p>
+  </section>
+
+  <section class="panel" aria-label="Adaptive multimodal pipeline">
+    <h2>Adaptive Multimodal Pipeline <span class="muted">agent · broker · client</span></h2>
+    <p class="hint">RAT = Radio Access Technology here (not Remote Access Tool; no remote device access). Modalities are simulated interfaces — subwoofer/acoustic, sonar, O-RAN (UNAVAILABLE without authorized operator hardware), infrared, analog/micro/digital — routed by the broker through eight increments with acknowledgment, provenance, and continuity resume.</p>
+    <div class="grid" id="modalities"></div>
+    <div class="row">
+      <select id="tx-from" aria-label="From daemon"><option>TEL-001</option><option>TEL-002</option><option>TEL-003</option><option>TEL-004</option></select>
+      <select id="tx-to" aria-label="To daemon"><option>TEL-002</option><option>TEL-001</option><option>TEL-004</option><option>TEL-003</option></select>
+      <select id="tx-modality" aria-label="Modality"><option value="">Broker selects</option><option>websocket-bridge</option><option>ble-discovery</option><option>subwoofer-acoustic</option><option>sonar</option><option>o-ran</option><option>infrared</option><option>analog-micro-digital</option></select>
+      <button id="tx-send" class="primary">Transmit (simulated)</button>
+    </div>
+    <p class="hint" id="tx-status"></p>
   </section>
 
   <section class="panel">

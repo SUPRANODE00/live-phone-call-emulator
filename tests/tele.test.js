@@ -355,3 +355,32 @@ test('intersection engine: consent gate, revoke, translators, provenance', async
     assert.equal(revoked.status, 'revoked');
   });
 });
+
+const { createPipeline, brokerSelect, MODALITIES } = require('../lib/multimodal-pipeline');
+
+test('multimodal pipeline: broker, increments, ack, continuity, O-RAN unavailable', async () => {
+  assert.equal(brokerSelect({}).selected, 'websocket-bridge');
+  assert.equal(brokerSelect({ modality: 'o-ran' }).status, 'unavailable');
+  assert.ok(MODALITIES.some((m) => m.id === 'subwoofer-acoustic'));
+  const pipeline = createPipeline();
+  const session = pipeline.transmit({ from: 'TEL-001', to: 'TEL-004', modality: 'sonar', payload: 'echo' });
+  assert.equal(session.increments.length, 8);
+  assert.equal(session.acknowledgment.status, 'acknowledged_simulated');
+  assert.ok(session.continuity.resume_token);
+  assert.ok(session.provenance.chain_hash_sha256);
+  const blocked = pipeline.transmit({ from: 'TEL-003', to: 'TEL-002', modality: 'o-ran' });
+  assert.equal(blocked.acknowledgment.status, 'not_delivered');
+  assert.throws(() => pipeline.transmit({ from: 'TEL-999', to: 'TEL-001' }), /TEL-001/);
+
+  await withServer(async (base) => {
+    const snap = await (await fetch(`${base}/api/multimodal`)).json();
+    assert.match(snap.rat_interpretation, /Radio Access Technology/);
+    const sent = await (await fetch(`${base}/api/multimodal/transmit`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ from: 'TEL-001', to: 'TEL-002' }),
+    })).json();
+    assert.equal(sent.broker_route.selected, 'websocket-bridge');
+    const fetched = await (await fetch(`${base}/api/multimodal/sessions/${sent.session_id}`)).json();
+    assert.equal(fetched.session_id, sent.session_id);
+  });
+});

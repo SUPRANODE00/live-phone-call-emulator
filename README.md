@@ -170,6 +170,15 @@ signing/encryption explicitly UNCONFIGURED. Dashboard registry with
 consent checkbox and create/revoke controls.
 Detail: [docs/INTERSECTION-ENGINE.md](docs/INTERSECTION-ENGINE.md).
 
+## Adaptive Multimodal Pipeline (v1.9)
+
+Agent/broker/client routing across simulated modalities
+(WebSocket bridge, BLE discovery, subwoofer/acoustic, sonar, O-RAN
+UNAVAILABLE, infrared, analog/micro/digital), eight increments per
+pole, acknowledgment, provenance, and continuity resume. RAT =
+Radio Access Technology, not Remote Access Tool.
+Detail: [docs/MULTIMODAL-PIPELINE.md](docs/MULTIMODAL-PIPELINE.md).
+
 ## Test
 
 ```bash

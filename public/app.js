@@ -440,3 +440,36 @@ $('#cmp-create').addEventListener('click', async () => {
   refreshIntersection();
 });
 refreshIntersection();
+
+/* Adaptive multimodal pipeline panel. */
+const MODALITIES = [
+  ['websocket-bridge', 'operational_local'], ['ble-discovery', 'opt_in_android_only'],
+  ['subwoofer-acoustic', 'simulated_model'], ['sonar', 'simulated_model'],
+  ['o-ran', 'UNAVAILABLE'], ['infrared', 'simulated_model'], ['analog-micro-digital', 'simulated_model'],
+];
+async function refreshModalities() {
+  let items = MODALITIES.map(([id, status]) => ({ id, name: id, status }));
+  if (['localhost', '127.0.0.1'].includes(location.hostname)) {
+    try { items = (await (await fetch('/api/multimodal')).json()).modalities; } catch { /* local list stands */ }
+  }
+  $('#modalities').innerHTML = items.map((m) => `
+    <article class="card"><p class="kicker">${esc(m.kind || 'modality')}</p>
+    <h2>${esc(m.name)}</h2><dl><dt>Status</dt><dd>${esc(m.status)}</dd>
+    ${m.simulated_range_ft ? `<dt>Simulated range</dt><dd>${esc(m.simulated_range_ft)} ft</dd>` : ''}
+    ${m.note ? `<dt>Note</dt><dd>${esc(m.note)}</dd>` : ''}</dl></article>`).join('');
+}
+$('#tx-send').addEventListener('click', async () => {
+  const payload = { from: $('#tx-from').value, to: $('#tx-to').value, modality: $('#tx-modality').value || undefined, payload: 'synthetic-signal-pulse' };
+  if (['localhost', '127.0.0.1'].includes(location.hostname)) {
+    const r = await fetch('/api/multimodal/transmit', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+    const d = await r.json();
+    $('#tx-status').textContent = r.ok
+      ? `${d.session_id}: ${d.from} → ${d.to} via ${d.broker_route.selected || 'no route'} · ack ${d.acknowledgment.status} · 8 increments · resume token issued`
+      : `Rejected: ${d.detail || d.error}`;
+    log('multimodal transmit', $('#tx-status').textContent);
+  } else {
+    $('#tx-status').textContent = `Static-page model: broker would route ${payload.from} → ${payload.to} via ${payload.modality || 'websocket-bridge'} (simulated, 8 increments, ack + provenance + resume). Run locally for the real pipeline API.`;
+    log('multimodal transmit', $('#tx-status').textContent);
+  }
+});
+refreshModalities();
