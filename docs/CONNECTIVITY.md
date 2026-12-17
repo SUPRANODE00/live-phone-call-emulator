@@ -55,3 +55,7 @@ HoustonSatanicCouncil.com homepage live, AXIS-09/AIRLINK IONOS
 endpoints pending deploy. Blanket false→true across repositories
 was **not** applied: those flags encode consent, privacy, and
 simulated-vs-live honesty in Erik's own designs.
+
+Legacy note: the old MySQL extension (`mysql_connect`) works only
+up to PHP 5.6 and was removed in PHP 7.0 — MySQLi or PDO is
+required. This project uses PDO; do not use `mysql_*` functions.
