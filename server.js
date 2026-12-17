@@ -1,7 +1,7 @@
 'use strict';
 
 /**
- * live-phone-call-emulator v1.3 — AIRLINK Tele-Address + Android-Antenna + Antipodal Tunnel (simulated)
+ * live-phone-call-emulator v1.3 — AIRLINK Tele-Address + Android-Antenna + Antipodal Tunnel + Daemon Processes (simulated)
  * D3M13N CAPSULECRAFT — Erik Ivan Rivera
  *
  * One Node.js WebSocket relay shared by two virtual daemon identities:
@@ -73,7 +73,7 @@ function createRelayServer() {
       return sendJson(res, 200, {
         status: 'ok',
         service: 'live-phone-call-emulator',
-        version: '1.3.0',
+        version: '1.4.0',
         antenna_module: 'AIRLINK Android-Antenna v1.2 (SIMULATED, no physical antenna access)',
         state: 'SIMULATED',
         external_actions_enabled: false,
@@ -251,7 +251,7 @@ if (require.main === module) {
   const host = process.env.HOST || '127.0.0.1';
   const { server } = createRelayServer();
   server.listen(port, host, () => {
-    console.log(`live-phone-call-emulator v1.3 SIMULATED relay on http://${host}:${port}`);
+    console.log(`live-phone-call-emulator v1.4 SIMULATED relay on http://${host}:${port}`);
     console.log('ZENITH-01 TEL-001 tele://zenith-01 | SOLAR-02 TEL-002 tele://solar-02');
     console.log('Diagnostics: /health  /api/tele-addresses  /tele/TEL-001  /tele/TEL-002  /api/antenna  /api/antipodal');
   });

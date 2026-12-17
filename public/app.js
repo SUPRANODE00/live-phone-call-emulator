@@ -250,3 +250,30 @@ $('#heartbeat').addEventListener('click', () => {
   log('tunnel heartbeat', `${fromOrigin ? 'ZENITH-01 ORIGIN' : 'SOLAR-02 ANTIPODE'} → ${fromOrigin ? 'SOLAR-02 ANTIPODE' : 'ZENITH-01 ORIGIN'} · seq=${tunnelSeq} · source_pole=${fromOrigin ? 'ORIGIN' : 'ANTIPODE'} · mirrored passively, no echo · SIMULATED`);
 });
 refreshAntipodal();
+
+/* Independent daemon process status (localhost only; static page = offline). */
+async function refreshDaemonProcesses() {
+  const targets = [
+    { daemon_id: 'ZENITH-01', tele_number: 'TEL-001', virtual_os: 'ZENITH CORE', url: 'http://127.0.0.1:3101/health' },
+    { daemon_id: 'SOLAR-02', tele_number: 'TEL-002', virtual_os: 'SOLAR KERNEL', url: 'http://127.0.0.1:3102/health' },
+  ];
+  const cards = [];
+  for (const t of targets) {
+    let body = `<dt>Process</dt><dd>offline / not reachable from this page</dd><dt>Start</dt><dd><code>npm run start:all</code></dd>`;
+    if (['localhost', '127.0.0.1'].includes(location.hostname)) {
+      try {
+        const r = await fetch(t.url);
+        if (r.ok) {
+          const d = await r.json();
+          body = `<dt>Process</dt><dd>running · pid ${esc(d.pid)} · up ${esc(d.uptime_seconds)}s</dd>
+            <dt>Bridge</dt><dd>${esc(d.bridge.state)} · ${esc(d.bridge.url)}</dd>
+            <dt>Queue / ledger</dt><dd>${esc(d.queue_depth)} queued · ${esc(d.ledger_events)} events</dd>`;
+        }
+      } catch { /* offline card stands */ }
+    }
+    cards.push(`<article class="card"><p class="kicker">${esc(t.virtual_os)}</p><h2>${esc(t.daemon_id)}</h2><p class="tele">${esc(t.tele_number)}</p><dl>${body}</dl></article>`);
+  }
+  $('#daemon-processes').innerHTML = cards.join('');
+}
+refreshDaemonProcesses();
+setInterval(refreshDaemonProcesses, 5000);

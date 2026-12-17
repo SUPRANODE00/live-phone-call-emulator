@@ -31,9 +31,8 @@ signal ledger.
 | Virtual OS | ZENITH CORE | SOLAR KERNEL |
 | Role | Transmitter | Receiver |
 
-The `:3101` / `:3102` endpoints are logical, reserved addresses. In
-v1.1 both daemons have separate logical identities but share one
-WebSocket server. Detail: [docs/TELE-ADDRESS-REGISTRY.md](docs/TELE-ADDRESS-REGISTRY.md).
+The `:3101` / `:3102` endpoints were logical in v1.1; since v1.4 each
+daemon process actually listens on its own loopback endpoint. Detail: [docs/TELE-ADDRESS-REGISTRY.md](docs/TELE-ADDRESS-REGISTRY.md).
 
 ## Run locally / in Termux
 
@@ -117,6 +116,22 @@ curl http://127.0.0.1:3000/api/antipodal
 
 Detail: [docs/ANTIPODAL-TUNNEL.md](docs/ANTIPODAL-TUNNEL.md).
 
+## Independent Daemon Processes (AIRLINK v1.4)
+
+Each daemon is now its own process with its own virtual OS, circuit
+board, pin registry, signal queue, and timestamped JSONL ledger —
+ZENITH-01 on `127.0.0.1:3101`, SOLAR-02 on `127.0.0.1:3102`, with the
+relay as their controlled bridge:
+
+```bash
+npm run start:all     # bridge :3000 + both daemons
+curl -X POST http://127.0.0.1:3101/pulse -H 'Content-Type: application/json' \
+  -d '{"to":"TEL-002","payload":"independent-process-pulse"}'
+curl http://127.0.0.1:3102/queue
+```
+
+Detail: [docs/DAEMON-PROCESSES.md](docs/DAEMON-PROCESSES.md).
+
 ## Test
 
 ```bash
@@ -126,11 +141,9 @@ npm run test:py   # Python: antipodal solver + loopback tunnel
 
 ## Next milestone
 
-**v1.3 — Independent Dual Daemon Processes + Android companion:** separate
-ZENITH-01 and SOLAR-02 processes, each with its own virtual OS,
-circuit-board topology, pin registry, signal queue, and timestamp
-ledger, listening on its reserved local endpoint. The WebSocket server
-becomes their controlled communication bridge.
+**Android companion:** a native module reporting permitted
+device-level signal information to the daemon registry, using
+supported Android APIs and user-granted permissions.
 
 ## License
 

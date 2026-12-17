@@ -160,3 +160,73 @@ test('GET /api/antipodal serves the pair and validates coordinates', async () =>
     assert.equal((await fetch(`${base}/api/antipodal?lat=91&lon=0`)).status, 400);
   });
 });
+
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const { createDaemonProcess } = require('../lib/daemon-process');
+
+test('independent daemons exchange pulses through the bridge with own queue/ledger/pins', async () => {
+  const { server, wss } = createRelayServer();
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const bridgeUrl = `ws://127.0.0.1:${server.address().port}`;
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'airlink-daemon-'));
+  const zenith = createDaemonProcess({ address: 'TEL-001', port: 0, bridgeUrl, ledgerPath: path.join(tmp, 'zenith.jsonl') });
+  const solar = createDaemonProcess({ address: 'TEL-002', port: 0, bridgeUrl, ledgerPath: path.join(tmp, 'solar.jsonl') });
+  const zAddr = await zenith.start();
+  const sAddr = await solar.start();
+  try {
+    const zBase = `http://127.0.0.1:${zAddr.port}`;
+    const sBase = `http://127.0.0.1:${sAddr.port}`;
+    // Wait for both bridge registrations.
+    for (let i = 0; i < 50 && (zenith.bridgeState !== 'registered' || solar.bridgeState !== 'registered'); i++) {
+      await new Promise((r) => setTimeout(r, 50));
+    }
+    assert.equal(zenith.bridgeState, 'registered');
+    assert.equal(solar.bridgeState, 'registered');
+
+    const health = await (await fetch(`${sBase}/health`)).json();
+    assert.equal(health.daemon_id, 'SOLAR-02');
+    assert.equal(health.virtual_os, 'SOLAR KERNEL');
+    assert.equal(health.state, 'SIMULATED');
+
+    const pins = await (await fetch(`${zBase}/pins`)).json();
+    assert.ok(pins.pins.some((p) => p.pin === 'ANT-A-MAIN'));
+    const circuit = await (await fetch(`${sBase}/circuit`)).json();
+    assert.equal(circuit.board, 'CIRCUIT B');
+
+    const sent = await (await fetch(`${zBase}/pulse`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ to: 'tele://solar-02', payload: 'daemon-to-daemon' }),
+    })).json();
+    assert.equal(sent.status, 'sent_to_bridge');
+
+    let queue;
+    for (let i = 0; i < 50; i++) {
+      queue = await (await fetch(`${sBase}/queue`)).json();
+      if (queue.queue.length) break;
+      await new Promise((r) => setTimeout(r, 50));
+    }
+    assert.equal(queue.queue[0].payload, 'daemon-to-daemon');
+    assert.equal(queue.queue[0].from, 'TEL-001');
+    assert.equal(queue.queue[0].status, 'processed');
+
+    const ledger = await (await fetch(`${sBase}/ledger`)).json();
+    assert.ok(ledger.events.some((e) => e.kind === 'pulse_received'));
+    const fileLines = fs.readFileSync(path.join(tmp, 'solar.jsonl'), 'utf8').trim().split('\n');
+    assert.ok(fileLines.length >= 2);
+    assert.equal(JSON.parse(fileLines[0]).kind, 'daemon_started');
+
+    const rejected = await fetch(`${zBase}/pulse`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ to: 'TEL-999' }),
+    });
+    assert.equal(rejected.status, 400);
+  } finally {
+    await zenith.stop(); await solar.stop();
+    for (const c of wss.clients) c.terminate();
+    await new Promise((r) => wss.close(r));
+    await new Promise((r) => server.close(r));
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
