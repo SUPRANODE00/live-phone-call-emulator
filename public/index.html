@@ -9,7 +9,7 @@
 </head>
 <body>
 <header>
-  <p class="kicker">D3M13N 𖤐 CAPSULECRAFT · AIRLINK Tele-Address + Android-Antenna + Antipodal + Daemons v1.4</p>
+  <p class="kicker">D3M13N 𖤐 CAPSULECRAFT · AIRLINK Tele-Address + Android-Antenna + Antipodal + Baphomet + Companion v1.5</p>
   <h1>Live Phone Call Emulator</h1>
   <p class="sub">Two virtual daemons, independently addressable by Tele-Number, exchanging synthetic signal pulses through a controlled bridge.</p>
   <p class="banner"><strong>SIMULATED ONLY.</strong> All pins and energy pulses are simulated. No actual phone calls, RF transmissions, or physical electrical conduction. Tele-Numbers are internal proposed addresses — not public telephone numbers or carrier-assigned URLs. <code>external_actions_enabled=false</code></p>
@@ -54,6 +54,14 @@
     <h2>Independent Daemon Processes <span class="muted">AIRLINK v1.4</span></h2>
     <p class="hint">Each daemon runs as its own process with its own virtual OS, circuit board, pin registry, signal queue, and timestamped ledger: ZENITH-01 on <code>127.0.0.1:3101</code>, SOLAR-02 on <code>127.0.0.1:3102</code>, bridged by the relay on <code>:3000</code>. Start all three with <code>npm run start:all</code>. On this static page the processes are not reachable, so status shows as offline/simulated; run locally to see them registered.</p>
     <div class="grid" id="daemon-processes"></div>
+  </section>
+
+  <section class="panel" aria-label="Baphomet Radius and device telemetry">
+    <h2>Baphomet Radius <span class="muted">energy retention · EMF hovercraft shield · SIMULATED</span></h2>
+    <p class="hint">Symbolic model: each daemon retains and amplifies synthetic energy-current units derived from its simulated antenna telemetry, with a receptive hovercraft above it on the zenith axis projecting a radius-sweep EMF shield (elevation, radius, circumference and geofence in feet). No real energy is harvested or amplified, no EMF is generated or measured, and no physical hovercraft exists.</p>
+    <div class="grid" id="baphomet"></div>
+    <h2>Android Companion Telemetry <span class="muted">device-reported, when paired</span></h2>
+    <div id="device-telemetry"><p class="hint">UNAVAILABLE — pair the Android companion locally (AIRLINK_DEVICE_KEY) and send a snapshot; it appears here beside the virtual antenna modules.</p></div>
   </section>
 
   <section class="panel">

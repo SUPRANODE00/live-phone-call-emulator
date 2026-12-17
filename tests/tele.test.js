@@ -230,3 +230,55 @@ test('independent daemons exchange pulses through the bridge with own queue/ledg
     fs.rmSync(tmp, { recursive: true, force: true });
   }
 });
+
+const energyHovercraft = require('../lib/energy-hovercraft');
+const { sanitizeSnapshot } = require('../lib/device-telemetry');
+
+test('Baphomet Radius: energy, hovercraft feet metrics, circumference, geofence', () => {
+  const reg = energyHovercraft.registry(1766000000000);
+  assert.equal(reg.state, 'SIMULATED');
+  const z = reg.daemons[0];
+  assert.equal(z.interface, 'BAPHOMET-RADIUS');
+  assert.equal(z.hovercraft.elevation_ft, 144);
+  assert.equal(z.hovercraft.shield.radius_ft, 417.9);
+  assert.ok(Math.abs(z.hovercraft.shield.circumference_ft - 2 * Math.PI * 417.9) < 0.01);
+  assert.equal(z.energy.real_energy_harvesting, false);
+  assert.ok(z.energy.amplification_factor >= 1 && z.energy.amplification_factor <= 2.5);
+  assert.ok(z.energy.amplified_units >= z.energy.retained_units);
+  const daemon = { tele_number: 'TEL-001' };
+  assert.equal(energyHovercraft.geofenceContains(daemon, { east_ft: 100, elevation_ft: 100 }).inside, true);
+  assert.equal(energyHovercraft.geofenceContains(daemon, { east_ft: 500, elevation_ft: 100 }).inside, false);
+  assert.equal(energyHovercraft.geofenceContains(daemon, { east_ft: 0, elevation_ft: 200 }).inside, false);
+});
+
+test('device telemetry: pairing key, whitelist, identifier rejection', async () => {
+  assert.throws(() => sanitizeSnapshot({ imei: '123' }), /forbidden/);
+  const clean = sanitizeSnapshot({ network_type: 'LTE', cellular_dbm: -95, wifi_connected: true, wifi_rssi_dbm: -55, hacker: 'x' });
+  assert.equal(clean.network_type, 'LTE');
+  assert.equal(clean.hacker, undefined);
+  assert.equal(clean.identifiers_collected, false);
+
+  const { server, wss } = createRelayServer({ deviceKey: 'test-key-only' });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const base = `http://127.0.0.1:${server.address().port}`;
+  try {
+    assert.equal((await (await fetch(`${base}/api/device-telemetry`)).json()).status, 'UNAVAILABLE');
+    const noKey = await fetch(`${base}/api/device-telemetry`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+    assert.equal(noKey.status, 401);
+    const ok = await fetch(`${base}/api/device-telemetry`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-AIRLINK-Device-Key': 'test-key-only' },
+      body: JSON.stringify({ network_type: '5G NR', cellular_dbm: -88, cellular_level: 3, wifi_connected: true, wifi_rssi_dbm: -50, wifi_link_speed_mbps: 433, android_api_level: 34, timestamp_utc: '2026-12-17T18:25:00Z' }),
+    });
+    assert.equal(ok.status, 202);
+    const latest = await (await fetch(`${base}/api/device-telemetry`)).json();
+    assert.equal(latest.status, 'DEVICE_REPORTED');
+    assert.equal(latest.snapshot.network_type, '5G NR');
+    const baph = await (await fetch(`${base}/api/baphomet-radius/TEL-002`)).json();
+    assert.equal(baph.hovercraft.hovercraft_id, 'HOVERCRAFT-SOLAR');
+  } finally {
+    for (const c of wss.clients) c.terminate();
+    await new Promise((r) => wss.close(r));
+    await new Promise((r) => server.close(r));
+  }
+});

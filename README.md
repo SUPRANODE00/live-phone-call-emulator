@@ -132,6 +132,22 @@ curl http://127.0.0.1:3102/queue
 
 Detail: [docs/DAEMON-PROCESSES.md](docs/DAEMON-PROCESSES.md).
 
+## Baphomet Radius, EMF Hovercraft & Android Companion (v1.5)
+
+Simulated energy retention/amplification per daemon, a receptive
+hovercraft model above each daemon on the zenith axis (elevation,
+shield radius, circumference and geofence in feet), and the
+Baphomet Radius interface per daemon — webpage cards plus
+`/api/baphomet-radius`, `/api/energy`, `/api/hovercraft`. Symbolic
+only: no real harvesting/amplification, EMF, or hovercraft.
+
+The `android-companion/` Kotlin scaffold reports permission-based
+cellular/Wi-Fi metadata only on user-initiated send, authenticated by
+`AIRLINK_DEVICE_KEY`; `GET /api/device-telemetry` shows it beside the
+virtual modules, labelled device-reported. No IMEI/subscriber/cell
+identifiers; APK build is an Android Studio step (unverified here).
+Detail: [docs/BAPHOMET-RADIUS-AND-COMPANION.md](docs/BAPHOMET-RADIUS-AND-COMPANION.md).
+
 ## Test
 
 ```bash

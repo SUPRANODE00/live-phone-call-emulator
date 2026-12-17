@@ -277,3 +277,63 @@ async function refreshDaemonProcesses() {
 }
 refreshDaemonProcesses();
 setInterval(refreshDaemonProcesses, 5000);
+
+/* Baphomet Radius + device telemetry panels. */
+function syntheticBaphomet(daemon, nowMs) {
+  const a = syntheticAntenna(daemon, nowMs);
+  const isZ = daemon.tele_number === 'TEL-001';
+  const radiusFt = isZ ? 417.9 : 360;
+  const elevationFt = isZ ? 144 : 120;
+  const input = Math.min(100, Math.max(0, (a.metrics.rsrp_dbm + 120) * 1.6 + a.metrics.snr_db * 1.2));
+  const retained = input * 0.82;
+  const factor = 1 + (a.metrics.link_quality_percent / 100) * 1.5;
+  return {
+    hovercraft_id: isZ ? 'HOVERCRAFT-ZENITH' : 'HOVERCRAFT-SOLAR',
+    daemon_id: daemon.daemon_id, tele_number: daemon.tele_number,
+    elevation_ft: elevationFt, radius_ft: radiusFt,
+    circumference_ft: Math.round(2 * Math.PI * radiusFt * 100) / 100,
+    sweep_deg: Math.round(((nowMs / 1000) * 12 + (isZ ? 0 : 180)) % 360),
+    retained: Math.round(retained * 100) / 100,
+    factor: Math.round(factor * 100) / 100,
+    amplified: Math.round(retained * factor * 100) / 100,
+  };
+}
+function renderBaphomet(items, source) {
+  $('#baphomet').innerHTML = items.map((b) => `
+    <article class="card">
+      <p class="kicker">BAPHOMET-RADIUS · ${esc(b.hovercraft_id)}</p>
+      <h2>${esc(b.daemon_id)} · ${esc(b.tele_number)}</h2>
+      <dl>
+        <dt>Energy retained</dt><dd>${esc(b.retained)} units <span class="muted">synthetic</span></dd>
+        <dt>Amplification</dt><dd>×${esc(b.factor)} → ${esc(b.amplified)} units <span class="muted">symbolic</span></dd>
+        <dt>Hovercraft elevation</dt><dd>${esc(b.elevation_ft)} ft on zenith axis</dd>
+        <dt>Shield radius</dt><dd>${esc(b.radius_ft)} ft · circumference ${esc(b.circumference_ft)} ft</dd>
+        <dt>Radius sweep</dt><dd>${esc(b.sweep_deg)}° · geofence = shield radius, ceiling ${esc(b.elevation_ft)} ft</dd>
+      </dl>
+    </article>`).join('') + `<p class="hint">${esc(source)}</p>`;
+}
+async function refreshBaphomet() {
+  if (['localhost', '127.0.0.1'].includes(location.hostname)) {
+    try {
+      const r = await fetch('/api/baphomet-radius');
+      if (r.ok) {
+        const d = await r.json();
+        renderBaphomet(d.daemons.map((x) => ({
+          hovercraft_id: x.hovercraft.hovercraft_id, daemon_id: x.daemon_id, tele_number: x.tele_number,
+          elevation_ft: x.hovercraft.elevation_ft, radius_ft: x.hovercraft.shield.radius_ft,
+          circumference_ft: x.hovercraft.shield.circumference_ft, sweep_deg: x.hovercraft.shield.sweep_angle_deg,
+          retained: x.energy.retained_units, factor: x.energy.amplification_factor, amplified: x.energy.amplified_units,
+        })), 'live from GET /api/baphomet-radius · SIMULATED');
+        const t = await (await fetch('/api/device-telemetry')).json();
+        if (t.snapshot) {
+          const s = t.snapshot;
+          $('#device-telemetry').innerHTML = `<p><strong>${esc(t.status)}</strong> · ${esc(s.network_type)} · cellular ${esc(s.cellular_dbm ?? '—')} dBm (level ${esc(s.cellular_level ?? '—')}) · Wi-Fi ${s.wifi_connected ? `connected, RSSI ${esc(s.wifi_rssi_dbm ?? '—')} dBm, ${esc(s.wifi_link_speed_mbps ?? '—')} Mbps` : 'not connected'} · Android API ${esc(s.android_api_level ?? '—')} · received ${esc(s.received_at_utc)}</p>`;
+        }
+        return;
+      }
+    } catch { /* fall through */ }
+  }
+  renderBaphomet(DAEMONS.map((d) => syntheticBaphomet(d, Date.now())), 'in-browser SIMULATED model');
+}
+refreshBaphomet();
+setInterval(refreshBaphomet, 2000);

@@ -22,6 +22,8 @@ const { WebSocketServer } = require('ws');
 const { DAEMONS, resolveTeleAddress } = require('./lib/tele-registry');
 const { antennaRegistry, antennaForAddress, virtualScan } = require('./lib/antenna');
 const { antipodalPair } = require('./lib/antipodal');
+const energyHovercraft = require('./lib/energy-hovercraft');
+const { keyMatches, createDeviceTelemetryStore } = require('./lib/device-telemetry');
 
 const PUBLIC_DIR = path.join(__dirname, 'public');
 const MIME = {
@@ -37,7 +39,8 @@ const QUEUE_LIMIT = 100;
 
 const nowUtc = () => new Date().toISOString();
 
-function createRelayServer() {
+function createRelayServer({ deviceKey = process.env.AIRLINK_DEVICE_KEY || null } = {}) {
+  const deviceTelemetry = createDeviceTelemetryStore();
   const startedAt = Date.now();
   const ledger = [];
   const clients = new Map(); // session_id -> { ws, tele_number, daemon_id, connected_at }
@@ -73,7 +76,7 @@ function createRelayServer() {
       return sendJson(res, 200, {
         status: 'ok',
         service: 'live-phone-call-emulator',
-        version: '1.4.0',
+        version: '1.5.0',
         antenna_module: 'AIRLINK Android-Antenna v1.2 (SIMULATED, no physical antenna access)',
         state: 'SIMULATED',
         external_actions_enabled: false,
@@ -119,6 +122,31 @@ function createRelayServer() {
           ? { latitude: lat, longitude: lon, altitude_m: alt } : undefined;
         return sendJson(res, 200, antipodalPair(origin));
       } catch (e) { return sendJson(res, 400, { error: 'invalid_coordinates', detail: e.message }); }
+    }
+    if (pathname === '/api/device-telemetry' && req.method === 'GET') {
+      return sendJson(res, 200, deviceTelemetry.latest());
+    }
+    if (pathname === '/api/device-telemetry' && req.method === 'POST') {
+      if (!deviceKey) return sendJson(res, 503, { error: 'pairing_not_configured', note: 'Set AIRLINK_DEVICE_KEY in the server environment to enable companion pairing.' });
+      if (!keyMatches(req.headers['x-airlink-device-key'], deviceKey)) return sendJson(res, 401, { error: 'invalid_pairing_key' });
+      let body = '';
+      req.on('data', (c) => { body += c; if (body.length > 8192) req.destroy(); });
+      req.on('end', () => {
+        try {
+          const snapshot = deviceTelemetry.submit(JSON.parse(body || '{}'));
+          record({ event_id: crypto.randomUUID(), kind: 'device_telemetry', from: 'ANDROID-COMPANION', to: null, network_type: snapshot.network_type, timestamp_utc: snapshot.received_at_utc, state: 'DEVICE_REPORTED' });
+          return sendJson(res, 202, { status: 'accepted', snapshot });
+        } catch (e) { return sendJson(res, 400, { error: 'invalid_snapshot', detail: e.message }); }
+      });
+      return;
+    }
+    for (const [prefix, pick] of [['/api/energy', (b) => b.energy], ['/api/hovercraft', (b) => b.hovercraft], ['/api/baphomet-radius', (b) => b]]) {
+      if (pathname === prefix) return sendJson(res, 200, energyHovercraft.registry());
+      if (pathname.startsWith(prefix + '/')) {
+        const found = energyHovercraft.forAddress(pathname.slice(prefix.length + 1));
+        if (!found) return sendJson(res, 404, { error: 'unknown_tele_address' });
+        return sendJson(res, 200, pick(found));
+      }
     }
     if (pathname === '/api/ledger') {
       return sendJson(res, 200, { state: 'SIMULATED', timestamp_utc: nowUtc(), events: ledger.slice(-100) });
@@ -251,7 +279,7 @@ if (require.main === module) {
   const host = process.env.HOST || '127.0.0.1';
   const { server } = createRelayServer();
   server.listen(port, host, () => {
-    console.log(`live-phone-call-emulator v1.4 SIMULATED relay on http://${host}:${port}`);
+    console.log(`live-phone-call-emulator v1.5 SIMULATED relay on http://${host}:${port}`);
     console.log('ZENITH-01 TEL-001 tele://zenith-01 | SOLAR-02 TEL-002 tele://solar-02');
     console.log('Diagnostics: /health  /api/tele-addresses  /tele/TEL-001  /tele/TEL-002  /api/antenna  /api/antipodal');
   });
