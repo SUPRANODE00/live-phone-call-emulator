@@ -237,6 +237,15 @@ Loop-automated file data tree with SHA-256 roll-up:
 `GET /api/file-tree`. Detail:
 [docs/ADDRESS-SCHEME.md](docs/ADDRESS-SCHEME.md).
 
+## Operable Synthesis Server (v2.9)
+
+OSS essentials: tasks/jobs/commands, RF-embedded adaptive
+node-CPU daemon (simulated), Zenith-axis emission antipodal
+radar, tiered reservations, egress/ingress node-spine,
+Baphomet-Complex subzero-backplane Trinity-declination
+inverted cruX. `GET /api/oss`, `POST /api/oss/command`,
+variables tree under `oss/`. Detail: [docs/OSS.md](docs/OSS.md).
+
 ## Test
 
 ```bash

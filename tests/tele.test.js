@@ -553,3 +553,23 @@ test('loop-automated file data tree hashes the project', async () => {
     assert.ok(live.total_bytes > 0);
   });
 });
+
+const { ossRegistry, runOssCommand } = require('../lib/oss');
+
+test('OSS essentials registry and commands', async () => {
+  const snap = ossRegistry();
+  assert.equal(snap.essentials.tasks.length, 7);
+  assert.equal(snap.continuity.reservation_tiers.length, 5);
+  assert.equal(snap.baphomet_complex.embodiment.left_shoulder, 'digital');
+  assert.equal(snap.baphomet_complex.embodiment.right_shoulder, 'physical');
+  assert.equal(snap.external_actions_enabled, false);
+  assert.equal(runOssCommand('oss emit zenith').ok, true);
+  assert.equal(runOssCommand('oss bogus').ok, false);
+  const vars = JSON.parse(require('node:fs').readFileSync(
+    require('node:path').join(__dirname, '..', 'oss', 'variables', 'oss.variables.json'), 'utf8'));
+  assert.equal(vars.EXTERNAL_ACTIONS_ENABLED, false);
+  await withServer(async (base) => {
+    const live = await (await fetch(`${base}/api/oss`)).json();
+    assert.equal(live.module, 'Operable Synthesis Server (OSS)');
+  });
+});

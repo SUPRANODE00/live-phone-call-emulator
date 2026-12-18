@@ -33,6 +33,7 @@ const hardwareSpectrum = require('./lib/hardware-spectrum');
 const { endpointMap, communicate } = require('./lib/endpoint-map');
 const { connectivity } = require('./lib/connectivity');
 const { addressRegistry, resolveAddress, fileDataTree } = require('./lib/address-scheme');
+const { ossRegistry, runOssCommand } = require('./lib/oss');
 
 const PUBLIC_DIR = path.join(__dirname, 'public');
 const MIME = {
@@ -88,7 +89,7 @@ function createRelayServer({ deviceKey = process.env.AIRLINK_DEVICE_KEY || null 
       return sendJson(res, 200, {
         status: 'ok',
         service: 'live-phone-call-emulator',
-        version: '2.8.0',
+        version: '2.9.0',
         antenna_module: 'AIRLINK Android-Antenna v1.2 (SIMULATED, no physical antenna access)',
         state: 'SIMULATED',
         external_actions_enabled: false,
@@ -159,6 +160,20 @@ function createRelayServer({ deviceKey = process.env.AIRLINK_DEVICE_KEY || null 
         if (!found) return sendJson(res, 404, { error: 'unknown_tele_address' });
         return sendJson(res, 200, pick(found));
       }
+    }
+    if (pathname === '/api/oss' && req.method === 'GET') {
+      return sendJson(res, 200, ossRegistry());
+    }
+    if (pathname === '/api/oss/command' && req.method === 'POST') {
+      let body = '';
+      req.on('data', (c) => { body += c; if (body.length > 8192) req.destroy(); });
+      req.on('end', () => {
+        try {
+          const result = runOssCommand(JSON.parse(body || '{}').command);
+          return sendJson(res, result.ok ? 200 : 400, result);
+        } catch (e) { return sendJson(res, 400, { error: 'invalid_json', detail: e.message }); }
+      });
+      return;
     }
     if (pathname === '/api/address-scheme' && req.method === 'GET') {
       return sendJson(res, 200, addressRegistry());
@@ -414,7 +429,7 @@ if (require.main === module) {
   const host = process.env.HOST || '127.0.0.1';
   const { server } = createRelayServer();
   server.listen(port, host, () => {
-    console.log(`live-phone-call-emulator v2.8 SIMULATED relay on http://${host}:${port}`);
+    console.log(`live-phone-call-emulator v2.9 SIMULATED relay on http://${host}:${port}`);
     console.log('ZENITH-01 TEL-001 tele://zenith-01 | SOLAR-02 TEL-002 tele://solar-02');
     console.log('Diagnostics: /health  /api/tele-addresses  /tele/TEL-001  /tele/TEL-002  /api/antenna  /api/antipodal');
   });
